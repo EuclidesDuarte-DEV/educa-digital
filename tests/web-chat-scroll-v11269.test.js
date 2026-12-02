@@ -11,6 +11,7 @@ vm.runInContext(js.slice(from,to),c);
 test('V112.69: só respostas repetidas do contato são suprimidas',()=>{
  const history=[{role:'assistant',content:'Bom dia! Tudo bem?'},{role:'user',content:'Outra resposta.'}];
  assert.equal(c.repeatedWhatsAppReply(' BOM DIA, tudo bem! ',history),true);
+ assert.equal(c.repeatedWhatsAppReply(' BOM DIA, tudo bem! ',history,true),false);
  assert.equal(c.repeatedWhatsAppReply('Outra resposta.',history),false);
  assert.equal(c.repeatedWhatsAppReply('Até amanhã.',history),false);
  assert.equal(c.repeatedWhatsAppReply('',history),false);

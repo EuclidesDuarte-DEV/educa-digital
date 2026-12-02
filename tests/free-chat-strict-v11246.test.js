@@ -313,6 +313,7 @@ for(const [route,scenario,amount] of [['conversar-web','family-photo',650],['con
    const data=await response.json();
    assert.equal(response.status,200);
    assert.equal(data.source,'catalog-context');
+   assert.equal(data.repeatable,true);
    assert.equal(data.reply,approvedReplies(scenario).amount);
    assert.ok(data.reply.includes(`R$ ${amount}`));
    history.push({role:'user',content:message},{role:'assistant',content:data.reply});
@@ -331,6 +332,7 @@ test('pergunta de prazo ou decisão de segurança não vira confirmação de val
  ]){
   const reply=await selectStrictReply({scenario,message,history:screenshotHistory},env,'gemma-4');
   assert.equal(reply.reply,expected,message);
+  assert.notEqual(reply.repeatable,true);
  }
 });
 test('conversa comum mantém respostas sociais sem iniciar pedido',async()=>{

@@ -174,7 +174,8 @@ function openPending(){const s=state.pending;state.pending=null;els.notice.hidde
 // Mantém a posição enquanto o participante lê mensagens anteriores.
 function chatNearBottom(panel){return !panel||panel.scrollHeight-panel.clientHeight-panel.scrollTop<=48;}
 function followChat(panel,follow){if(panel&&follow)panel.scrollTop=panel.scrollHeight;}
-function repeatedWhatsAppReply(reply,history){
+function repeatedWhatsAppReply(reply,history,repeatable){
+ if(repeatable)return false;
  const key=value=>String(value||'').normalize('NFKC').toLocaleLowerCase('pt-BR').replace(/[^\p{L}\p{N}\s]/gu,' ').replace(/\s+/g,' ').trim();
  const candidate=key(reply);
  if(!candidate)return false;
@@ -232,11 +233,12 @@ async function send(text){const s=state.scenario;if(!state.active||!s||state.rep
   }
   state.replying=true;els.send.disabled=true;if(els.smsSend)els.smsSend.disabled=true;if(els.smsStatus&&visible()==='free-sms')els.smsStatus.textContent='O contato fictício está respondendo…';els.typing.hidden=visible()!=='chat';const abort=new AbortController();state.request=abort;let err='';let reply='';let timedOut=false;
  const responseTimeoutMs=document.documentElement?.dataset?.educaPlatform==='web'?18000:17000; // V112.10: limite Web 18s, nativos preservam 17s
- let ownsRequest=false;
+ let ownsRequest=false,repeatable=false;
  const responseTimer=setTimeout(()=>{timedOut=true;abort.abort();},responseTimeoutMs); // sempre limitar a espera para evitar "em andamento" infinito
  try{const response=await fetch(isWebTraining()?'/api/modo-livre/conversar-web':'/api/modo-livre/conversar',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({scenario:s.id,message,history:oldHist,
   learningConsent:state.learningConsent===true,exampleConsent:state.exampleConsent===true,
   ...(isWebTraining()?{webChallenge:{level:Math.min(3,1+Math.floor((state.finished+state.riskyScenarios.size)/2)),tries:Math.min(2,oldHist.filter(m=>m.role==='user'&&/n[aã]o|desconfio|golpe|bloquear|canal oficial/i.test(m.content)).length)}}:{})}),signal:abort.signal});const data=await response.json().catch(()=>({}));if(!response.ok||!data.ok||data.mode!=='ia'||!data.reply)throw Error(data.message||'A inteligência artificial está indisponível. Tente novamente.');reply=data.reply.slice(0,330);if(privateData(reply))throw Error('A IA retornou dados inadequados. Tente novamente.');
+ repeatable=data.repeatable===true;
  // V112.50: indicador "digitando" permanece visível durante a pausa breve.
  if(isWebTraining()&&s.id==='family-photo'){
    const reduced=window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches===true;
@@ -249,7 +251,7 @@ async function send(text){const s=state.scenario;if(!state.active||!s||state.rep
  finally{clearTimeout(responseTimer);ownsRequest=state.request===abort;if(ownsRequest){state.request=null;state.replying=false;els.send.disabled=false;if(els.smsSend)els.smsSend.disabled=false;els.typing.hidden=true;}}
  if(!ownsRequest||!state.active||state.scenario?.id!==current||(abort.signal.aborted&&!timedOut))return;
  if(err){if(visible()==='chat')setStatus(err);else if(visible()==='free-video')video()?.error(err);else if(visible()==='free-sms'&&els.smsStatus)els.smsStatus.textContent=err;else els.callLine.textContent=err;return;}
- if(isWebTraining()&&s.channel==='whatsapp'&&visible()==='chat'&&repeatedWhatsAppReply(reply,state.conversations.get(s.id)||[])){
+ if(isWebTraining()&&s.channel==='whatsapp'&&visible()==='chat'&&repeatedWhatsAppReply(reply,state.conversations.get(s.id)||[],repeatable)){
   // Não inventar uma nova resposta nem insistir repetidamente: mensagem de estado fora do diálogo.
   setStatus('O contato repetiu uma resposta anterior. Nenhuma nova mensagem foi adicionada. Você pode continuar ou revisar os sinais de segurança.');
   return;
