@@ -72,7 +72,8 @@ export async function responderModoLivre(request,env,webOnly=false,ctx=null,stri
   if(strictOutput){
     const selected=await selectStrictReply(parsed,env,escolherModelo(env));
     return Response.json({ok:true,mode:'ia',reply:selected.reply,source:selected.source,
-      ...(selected.guarded?{guarded:true}:{}),security_revision:SECURITY_REVISION},
+      ...(selected.guarded?{guarded:true}:{}),...(selected.repeatable?{repeatable:true}:{}),
+      security_revision:SECURITY_REVISION},
       {headers:{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
   }
   const s=CHARACTERS[parsed.scenario];

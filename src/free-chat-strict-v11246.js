@@ -233,7 +233,7 @@ export async function selectStrictReply(parsed,env,model,{timeoutMs=3500}={}){
  const fallback=fallbackId(parsed.message,choices,asksAmount);
  // Repetir uma pergunta sobre um fato já definido deve devolver o mesmo fato.
  // O valor vem do cenário selecionado, nunca do histórico ou do modelo.
- if(asksAmount&&fallback==='amount')return respond('amount','catalog-context');
+ if(asksAmount&&fallback==='amount')return {...respond('amount','catalog-context'),repeatable:true};
  // Se já respondeu à mesma pergunta, não inventar detalhes nem insistir.
  const prior=lastUser(parsed.history);
  if(prior&&normalize(prior)===normalize(parsed.message)&&!greetingOnly(parsed.message)){
