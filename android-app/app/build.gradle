@@ -6,8 +6,8 @@ android {
     applicationId 'com.educamaisdigital.educa'
     minSdk 26
     targetSdk 35
-    versionCode 11231
-    versionName '112.31'
+    versionCode 11289
+    versionName '112.89'
   }
   compileOptions {
     sourceCompatibility JavaVersion.VERSION_17
