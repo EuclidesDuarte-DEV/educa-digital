@@ -141,6 +141,8 @@ function search(){
 function action(name,node){
  if(!webScenario())return;
  refreshContact();
+ // Ações de risco não pertencem aos contatos comuns, mesmo em eventos sintéticos.
+ if(contact()?.normal===true&&['verify','block','report'].includes(name))return;
  if(name==='photo'&&contact()?.photo!==true)return;
  if(name==='back'){back();return;}
  if(['profile','photo','media','search','theme','temporary'].includes(name)){

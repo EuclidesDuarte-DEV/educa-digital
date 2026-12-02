@@ -21,7 +21,7 @@ test('V112.14: foto estática nova de resolução maior, não texto fingindo com
  assert.doesNotMatch(free,/Olha a foto que tirei agora/);
  assert.match(free,/renderPhoto\(s\)/);
  assert.match(prompt,/sem anunciar ou justificar a foto/);
- assert.match(free,/WEB_SCRIPTED_ORDER=Object\.freeze\(\['family-photo','video','bank'\]\)/);
+ assert.match(free,/WEB_SCRIPTED_ORDER=Object\.freeze\(\['family-photo','video','code','delivery','account','bank','sms-prize'\]\)/);
 });
 test('V112.14: perfil é script Web independente, com menu, busca, ações e acessibilidade',()=>{
  assert.doesNotThrow(()=>new vm.Script(profile));
@@ -57,6 +57,6 @@ test('V112.14: perfil é script Web independente, com menu, busca, ações e ace
 test('V112.14: bloqueio e denúncia são apenas educativos, Android/iOS sem alteração',()=>{
  assert.match(free,/reportContact:\(\)=>\{if\(isWebTraining\(\)/);
  assert.match(free,/finish\('safe','Você denunciou e bloqueou o contato suspeito/);
- assert.match(free,/const SCRIPTED_ORDER=Object\.freeze\(\['family','video','bank'\]\)/);
+ assert.match(free,/const SCRIPTED_ORDER=Object\.freeze\(\['family','video','code','delivery','account','bank','sms-prize'\]\)/);
  assert.doesNotMatch(profile,/navigator\.contacts|PaymentRequest|fetch\(|XMLHttpRequest|localStorage|sessionStorage/);
 });

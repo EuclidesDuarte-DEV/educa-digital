@@ -39,7 +39,7 @@ function setup(){
  return {window,id,phone,requests,runTransition(){const entry=[...timers.entries()].find(([,v])=>v.ms===2800);assert.ok(entry,'transição automática programada');timers.delete(entry[0]);entry[1].fn();},hasTransition(){return [...timers.values()].some(v=>v.ms===2800);}};
 }
 
-test('V111.10: WhatsApp -> videochamada -> ligação de voz, sem pular desafio',()=>{
+test('V111.10: WhatsApp -> videochamada -> três WhatsApps -> ligação -> SMS, sem pular desafio',()=>{
  const {window,id,phone,requests}=setup();
  const mode=window.EducaFreeMode;
  mode.start();
@@ -63,9 +63,17 @@ test('V111.10: WhatsApp -> videochamada -> ligação de voz, sem pular desafio',
  assert.equal(phone.dataset.currentView,'free-summary');
  assert.equal(id('#freeSummaryNext').textContent,'Avançar agora');
  id('#freeSummaryNext').fire();
+ for(const name of ['Contato desconhecido','Entrega pendente','Aviso de conta (treino)']){
+  assert.equal(phone.dataset.currentView,'home');mode.triggerEvent();id('#freeEventOpen').fire();
+  assert.equal(phone.dataset.currentView,'chat');assert.equal(id('#scenarioTitle').textContent,name);
+  id('#freeFamilyBlock').fire();assert.equal(phone.dataset.currentView,'free-summary');id('#freeSummaryNext').fire();
+ }
  assert.equal(phone.dataset.currentView,'free-call');
  assert.equal(id('#freeCallName').textContent,'Central de segurança');
  assert.deepEqual(requests,['video']);
+ id('#freeCallHangup').fire();id('#freeSummaryNext').fire();mode.triggerEvent();id('#freeEventOpen').fire();
+ assert.equal(phone.dataset.currentView,'free-sms');assert.equal(id('#freeSmsSender').textContent,'Prêmio inesperado (SMS de treino)');
+ id('#freeSmsBlock').fire();assert.match(id('#freeSummaryText').textContent,/sete atividades principais/);assert.equal(id('#freeSummaryNext').textContent,'Praticar desafios extras');
 });
 test('V111.12: atividades avançam automaticamente e sem clique intermediário',()=>{
  const {window,id,phone,requests,runTransition,hasTransition}=setup();
@@ -75,6 +83,9 @@ test('V111.12: atividades avançam automaticamente e sem clique intermediário',
  assert.ok(hasTransition());assert.match(id('#freeSummaryAuto').textContent,/automaticamente/);
  runTransition();assert.deepEqual(requests,['video']);assert.equal(phone.dataset.currentView,'free-video');
  mode.hangupVideo();assert.ok(hasTransition());runTransition();
+ for(const name of ['Contato desconhecido','Entrega pendente','Aviso de conta (treino)']){
+  assert.equal(phone.dataset.currentView,'home');mode.triggerEvent();id('#freeEventOpen').fire();assert.equal(id('#scenarioTitle').textContent,name);id('#freeFamilyBlock').fire();assert.ok(hasTransition());runTransition();
+ }
  assert.equal(phone.dataset.currentView,'free-call');
  id('#freeCallHangup').fire();assert.ok(hasTransition());runTransition();
  assert.equal(phone.dataset.currentView,'home');

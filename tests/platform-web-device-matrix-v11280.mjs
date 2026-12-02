@@ -13,12 +13,12 @@ for(const engine of engines){
  try{
   for(const [width,height] of sizes){
    const key=engine.name()+'-'+width+'x'+height;
-   const context=await browser.newContext({viewport:{width,height},hasTouch:width<1100});
+   const context=await browser.newContext({viewport:{width,height},hasTouch:width<1100,serviceWorkers:'block'});
    const page=await context.newPage();
    page.setDefaultTimeout(12000);
    page.setDefaultNavigationTimeout(20000);
    try{
-    await page.route('**/api/**',async route=>{
+    await context.route('**/api/**',async route=>{
      const path=new URL(route.request().url()).pathname;
      const data=path==='/api/conta'?{needs_login:true,message:'Conta existente'}:path==='/api/login/codigo'?{demo_code:'012345'}:path==='/api/login/confirmar'?{name:'Participante',phone:'65900000001',level_token:'a'.repeat(64)}:{ok:true,progress:[],activities:[],level:1};
      await route.fulfill({status:path==='/api/conta'?409:200,contentType:'application/json',body:JSON.stringify(data)});
@@ -28,6 +28,7 @@ for(const engine of engines){
     await page.locator('#startNowBtn').click();
     await page.locator('#quickPhone').fill('65900000001');
     await page.locator('#quickSaveBtn').click();
+    await page.locator('#returnCodeStep').waitFor({state:'visible',timeout:12000});
     await page.locator('#returnCode').fill('012345');
     await page.locator('#returnCodeForm button[type=submit]').click();
     await page.waitForFunction(()=>document.querySelector('#phoneScreen').dataset.currentView==='learning');

@@ -3,7 +3,9 @@ html[data-educa-platform="web"] #chatView,
 html[data-educa-platform="web"] #chatView .chat-surface{position:relative!important;}
 html[data-educa-platform="web"] #chatView .fc-layer[hidden],
 html[data-educa-platform="web"] #chatView .fc-menu[hidden],
-html[data-educa-platform="web"] #chatView .fc-pane[hidden]{display:none!important;}
+html[data-educa-platform="web"] #chatView .fc-pane[hidden],
+html[data-educa-platform="web"] #chatView .fc-layer [hidden],
+html[data-educa-platform="web"] #chatView .fc-menu [hidden]{display:none!important;}
 html[data-educa-platform="web"] #chatView .fc-layer{
  box-sizing:border-box;position:absolute;inset:0;z-index:105;
  color:#f7f8f9;background:#111315;font-family:inherit;display:flex;flex-direction:column;

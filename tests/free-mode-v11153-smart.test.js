@@ -47,8 +47,8 @@ test('V111.53: SMS e ligação fictícios aceitos, informações reais proibidas
  }}});
  assert.equal(response.status,200);
 });
-test('V111.53: sequência preserva WhatsApp, vídeo e ligação antes do SMS',()=>{
- assert.match(js,/SCRIPTED_ORDER=Object.freeze\(\['family','video','bank'\]\)/);
+test('V111.53: sequência progressiva preserva os sete canais principais',()=>{
+ assert.match(js,/SCRIPTED_ORDER=Object.freeze\(\['family','video','code','delivery','account','bank','sms-prize'\]\)/);
  assert.match(js,/BONUS_ORDER=Object.freeze\(\['sms-delivery','relative','call-tech','sms-bank'/);
  assert.match(js,/bonus.find\(id=>!state.completedSteps.has\(id\)\)/);
  assert.match(js,/const bonus=isWebTraining\(\)\?WEB_BONUS_ORDER:BONUS_ORDER/);

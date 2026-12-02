@@ -38,7 +38,7 @@ test('V112.10: cair no golpe é definitivo; Bloquear depois não pode virar acer
   learningConsent:false,blocked:false,timer:null};
  const ctx={state,$,isWebTraining:()=>true,visible:()=>current,
   home:()=>{},clearRequest:()=>{},video:()=>null,stopVoice:()=>{},
-  SCRIPTED_ORDER:['family','video','bank'],BONUS_ORDER:[],
+  SCRIPTED_ORDER:['family','video','code','delivery','account','bank','sms-prize'],WEB_SCRIPTED_ORDER:['family-photo','video','code','delivery','account','bank','sms-prize'],BONUS_ORDER:[],
   nextScriptedScenario:()=>({id:'video'}),clearTimeout:()=>{},
   clearTransition:()=>{},show:name=>{current=name;},
   setTimeout:(fn,ms)=>{timerMs=ms;return 123;},els:{notice:{hidden:false}}};

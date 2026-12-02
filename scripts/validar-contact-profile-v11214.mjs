@@ -11,16 +11,26 @@ try {
   const name=viewport.width+'x'+viewport.height;
   const page=await browser.newPage({viewport});
   try{
+   // V112.67+: o perfil só pode ser aberto após o pré-teste/cadastro.
+   // Preparar uma sessão fictícia local, como nos demais testes do Modo Livre.
+   await page.addInitScript(()=>{
+     const phone='65900000001';
+     localStorage.setItem('educaRememberedUser',JSON.stringify({name:'Participante',phone,levelToken:'a'.repeat(64)}));
+     localStorage.setItem('educaWebModoLivreNivelV11182:account:'+phone,JSON.stringify({xp:220,confirmed:220,pending:[]}));
+   });
+   await page.route('**/api/modo-livre/nivel',route=>route.fulfill({json:{ok:true,xp:220}}));
    await page.route('**/api/modo-livre/conversar-web',route=>route.abort());
    await page.goto('http://127.0.0.1:8789/html/',{waitUntil:'domcontentloaded',timeout:30000});
    await page.waitForFunction(()=>window.EducaFreeMode&&window.EducaWebContactProfile&&window.EducaFreeView&&document.documentElement.dataset.educaPlatform==='web',null,{timeout:12000});
    await page.evaluate(()=>{
      document.body.classList.remove('landing-pretest-active','guide-focus-active');
      const guide=document.querySelector('#guideOverlay');if(guide)guide.hidden=true;
+     if(!window.EducaFreeView.canFreeMode())throw Error('Sessão fictícia não preparada: pré-teste ainda bloqueia o Modo Livre');
      window.EducaFreeView.isTraining=()=>true;
      window.EducaFreeMode.start();
      window.EducaFreeView.setView('whatsapp');
    });
+   await page.waitForFunction(()=>document.querySelector('#phoneScreen')?.dataset.currentView==='whatsapp'&&document.querySelector('#phoneScreen')?.classList.contains('free-active'),null,{timeout:5000});
    // Um contato sem foto não deve herdar o retrato ou as ações de Rafael.
    const ordinary=page.locator('#whatsappView [data-normal-chat="daughter"]');
    await ordinary.click({timeout:5000});
@@ -111,7 +121,10 @@ try {
    await overlay.locator('[data-fc="report"]').click();
    await page.waitForFunction(()=>document.querySelector('#freeSummaryTitle')?.textContent.includes('Situação concluída'),null,{timeout:1500});
    await page.locator('#freeSummaryNext').click();
-   await page.waitForFunction(()=>document.querySelector('#phoneScreen')?.dataset.currentView==='free-video',null,{timeout:2500});
+   await page.waitForFunction(()=>document.querySelector('#phoneScreen')?.dataset.currentView==='free-intro',null,{timeout:2500});
+   assert.equal(await page.locator('#freeIntroChannel').innerText(),'Videochamada');
+   await page.locator('#freeIntroStart').click({timeout:10000});
+   await page.waitForFunction(()=>document.querySelector('#phoneScreen')?.dataset.currentView==='free-video',null,{timeout:5000});
    assert.equal(await page.evaluate(()=>window.EducaFreeMode.videoState()),'video');
    console.log('OK '+name+': foto nítida, perfil, menu, busca, favoritos, silenciar, tema, denúncia e LIA');
   }finally{await page.close();}

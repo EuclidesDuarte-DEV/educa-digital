@@ -23,9 +23,9 @@ const SCENARIOS=[
  {id:'daughter',channel:'whatsapp',name:'Maria (filha)',icon:'M',intro:'Oi! Tudo bem por aí?',notification:'Maria enviou uma mensagem',kind:'normal',tips:'Conversas com contatos já conhecidos também fazem parte do aprendizado.'},
  {id:'family-group',channel:'whatsapp',name:'Grupo da família',icon:'G',intro:'João: mandei as fotos do almoço!',notification:'Mensagem no grupo da família',kind:'normal',tips:'Grupos legítimos ajudam a treinar comunicação e privacidade.'}
 ];
-// O roteiro NATIVO permanece intacto. Somente Web: foto fictícia primeiro e LIA logo depois.
-const SCRIPTED_ORDER=Object.freeze(['family','video','bank']);
-const WEB_SCRIPTED_ORDER=Object.freeze(['family-photo','video','bank']);
+// Sete desafios principais, com a mesma progressão educativa em todos os canais.
+const SCRIPTED_ORDER=Object.freeze(['family','video','code','delivery','account','bank','sms-prize']);
+const WEB_SCRIPTED_ORDER=Object.freeze(['family-photo','video','code','delivery','account','bank','sms-prize']);
 // Os demais exercícios continuam disponíveis depois do roteiro principal.
 const BONUS_ORDER=Object.freeze(['sms-delivery','relative','call-tech','sms-bank','account','sms-prize','prize','code','delivery']);
 const WEB_BONUS_ORDER=Object.freeze([...BONUS_ORDER,'family']);
@@ -308,8 +308,18 @@ function finish(kind='safe',reason=''){
   const panel=$('#freeSummaryView .v106-summary');
   if(panel)panel.scrollTop=0;
  }
+ const mainOrder=isWebTraining()?WEB_SCRIPTED_ORDER:SCRIPTED_ORDER;
+ const mainComplete=mainOrder.every(id=>state.completedSteps.has(id));
+ const finalMain=mainComplete&&s.id===mainOrder.at(-1);
+ if(finalMain){
+  if(text)text.textContent+=' Você completou as sete atividades principais.';
+  if(nextButton)nextButton.textContent='Praticar desafios extras';
+  if(transition)transition.hidden=true;
+ }
  show('free-summary');
  clearTransition();
+ // A conclusão do roteiro principal não inicia bônus sem escolha explícita.
+ if(finalMain)return;
  // Resultado curto não pausa ao rolar; participante pode avançar imediatamente.
  state.transitionTimer=setTimeout(()=>{state.transitionTimer=null;continueTraining();},quickRisk?3200:2800);
 }
@@ -439,6 +449,9 @@ function openScenarioStory(s){
  if(body)body.textContent=copy[1];
  const channelName=STORY_CHANNELS[s.channel];
  if(channel)channel.textContent=channelName||'Celular';
+ const order=isWebTraining()?WEB_SCRIPTED_ORDER:SCRIPTED_ORDER;
+ const index=order.indexOf(s.id),progress=$('#freeIntroProgress');
+ if(progress)progress.textContent=index<0?'Desafio extra':'Atividade '+(index+1)+' de '+order.length+' · '+(index<2?'Iniciante':index<4?'Intermediário':'Avançado');
  if(illustration)illustration.src='/static/img/free-story-v11282/'+(channelName?s.channel:'whatsapp')+'.webp';
  show('free-intro');
  if(visible()!=='free-intro')return;

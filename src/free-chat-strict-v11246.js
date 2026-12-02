@@ -1,3 +1,4 @@
+import {naturalSocialReply} from './free-chat-natural-social.js';
 import {FAMILY_PHOTO_STORY,familyPhotoReplyId,needsFamilyPhotoInference,inferFamilyPhotoIntent} from './free-chat-story-v11249.js';
 /* V112.46: output is a server-owned, finite catalog. The model is a selector,
  * never a text author, tool caller or authority. No raw model text leaves here. */
@@ -206,6 +207,19 @@ export async function selectStrictReply(parsed,env,model,{timeoutMs=3500}={}){
  if(!ordinaryContacts.has(parsed.scenario)&&refusalIntent(parsed.message))
   return respond(priorRefusal(parsed.history)?'close':(choices.doubt?'doubt':'wait'),'catalog-protection');
  const conversational=conversationalIntent(parsed.message);
+ // Opt-in only. Never generate claims, requests, urgency, identity or persuasive content.
+ // Refusals, safety decisions and repeated acknowledgements retain priority.
+ if(env?.LIA_NATURAL_SOCIAL_ENABLED==='true'&&!priorRefusal(parsed.history)){
+  const priorUserIntent=conversationalIntent(lastUser(parsed.history));
+  const lastAssistant=[...parsed.history].reverse().find(row=>row.role==='assistant')?.content||'';
+  if(conversational==='ack'&&(previous===choices.ack||priorUserIntent==='ack'))return respond('pause','catalog-context');
+  const socialIntent=['ack','thanks'].includes(conversational)?conversational:
+   ordinaryContacts.has(parsed.scenario)&&greetingOnly(parsed.message)&&!parsed.history.length?'hello':null;
+  if(socialIntent){
+   const reply=await naturalSocialReply(socialIntent,env,model,{timeoutMs,previous:lastAssistant});
+   if(reply)return {reply,source:'ai-social',guarded:false};
+  }
+ }
  if(conversational)return respond(conversational==='ack'&&previous===choices.ack?'pause':conversational,'catalog-context');
  // Se já respondeu à mesma pergunta, não inventar detalhes nem insistir.
  const prior=lastUser(parsed.history);
