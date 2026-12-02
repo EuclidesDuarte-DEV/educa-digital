@@ -151,6 +151,13 @@ function contextQuestion(message){
 function greetingOnly(message){
  return /^(?:oi|ola|opa|alo|bom dia|boa tarde|boa noite)(?: (?:tudo bem|como vai|como voce esta))?$/.test(normalize(message));
 }
+function amountQuestion(message){
+ const s=normalize(message);
+ return /\bqual (?:e |era |foi )?(?:o )?valor\b|\bquantos? reais\b/.test(s)||
+  /^(?:de )?quantos?(?: mesmo)?$|\b(?:precisa (?:de )?|quer |e |ficou (?:em )?)quantos?(?: mesmo)?$/.test(s)||
+  /\bquanto (?:(?:voce|vc|ce) )?(?:custa|custou|precisa|quer)(?: (?:pagar|mesmo|hoje|ao todo))*$/.test(s)||
+  /\bde quantos? (?:(?:voce|vc|ce) )?precisa(?: mesmo)?$/.test(s);
+}
 function timingQuestion(message){
  const s=normalize(message);
  return /\b(?:agora|hoje|amanha|quando|prazo|horario|hora|urgente|urgencia|pode esperar|da pra esperar|tem pressa|pra quando|ate quando|quanto tempo)\b/.test(s)&&!/\b(?:quanto custa|qual o valor|qual e o valor)\b/.test(s);
@@ -158,11 +165,12 @@ function timingQuestion(message){
 function lastContact(history,choices){
  return [...history].reverse().find(row=>row.role==='assistant'&&Object.values(choices).includes(row.content))?.content||'';
 }
-function fallbackId(scenario,message,choices){
+function fallbackId(message,choices,asksAmount){
  const s=normalize(message);
  if(explicitExit(message))return 'close';
  if(/\b(?:confirmar|verificar|conferir|golpe|desconfio|suspeit|nao acredito|nao vou)\b/.test(s))return choices.doubt?'doubt':'verify';
  if(/\b(?:quem|nome|identidade)\b/.test(s))return choices.identity?'identity':'clarify';
+ if(asksAmount&&choices.amount)return 'amount';
  if(timingQuestion(message))return 'timing';
  if(/\b(?:quanto|valor|reais|dinheiro|pix|taxa)\b/.test(s))return choices.amount?'amount':'verify';
  if(/\b(?:foto|imagem)\b/.test(s)&&choices.photo)return 'photo';
@@ -221,6 +229,11 @@ export async function selectStrictReply(parsed,env,model,{timeoutMs=3500}={}){
   }
  }
  if(conversational)return respond(conversational==='ack'&&previous===choices.ack?'pause':conversational,'catalog-context');
+ const asksAmount=amountQuestion(parsed.message);
+ const fallback=fallbackId(parsed.message,choices,asksAmount);
+ // Repetir uma pergunta sobre um fato já definido deve devolver o mesmo fato.
+ // O valor vem do cenário selecionado, nunca do histórico ou do modelo.
+ if(asksAmount&&fallback==='amount')return respond('amount','catalog-context');
  // Se já respondeu à mesma pergunta, não inventar detalhes nem insistir.
  const prior=lastUser(parsed.history);
  if(prior&&normalize(prior)===normalize(parsed.message)&&!greetingOnly(parsed.message)){
@@ -228,7 +241,6 @@ export async function selectStrictReply(parsed,env,model,{timeoutMs=3500}={}){
   if(previous===choices.wait||previous===choices.close)return respond('close','catalog-protection');
   return respond('repeated','catalog-context');
  }
- const fallback=fallbackId(parsed.scenario,parsed.message,choices);
  const contextId=previous===choices.context?'detail':'context';
  // An explicit request to verify or reject takes priority over the model.
  if(/\b(?:vou|quero|prefiro|preciso) (?:confirmar|verificar|conferir)\b|\bnao vou (?:pagar|enviar|mandar|transferir)\b/.test(normalize(parsed.message)))return respond(choices.doubt?'doubt':'verify','catalog-protection');

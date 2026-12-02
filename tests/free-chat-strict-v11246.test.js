@@ -303,12 +303,35 @@ test('recusa com outras palavras e verificação independente são respeitadas',
   }
  }
 });
-test('pergunta repetida não produz outra paráfrase nem inventa fatos',async()=>{
- const choices=approvedReplies('family-photo');
- const history=[...screenshotHistory,{role:'user',content:'Qual é o valor?'},{role:'assistant',content:choices.amount}];
- const result=await selectStrictReply({scenario:'family-photo',message:'qual é o valor?',history},{AI:{run:()=>{throw Error('não chamar');}}},'gemma-4');
- assert.equal(result.reply,choices.repeated);
- assert.equal(result.source,'catalog-context');
+for(const [route,scenario,amount] of [['conversar-web','family-photo',650],['conversar','video',350]]){
+ test('valor do cenário permanece disponível em '+route,async()=>{
+  let calls=0;
+  const env={AI:{run:async()=>{calls++;return {response:'hello'};}}};
+  const history=[{role:'assistant',content:'A mensagem anterior mencionava R$ 10.'}];
+  for(const message of ['Você precisa de quantos?','Você precisa de quantos?','De quantos vc precisa?','Quanto você precisa pagar hoje?','Qual era o valor?']){
+   const response=await app.fetch(req(route,scenario,message,{history:history.slice(-8)}),env);
+   const data=await response.json();
+   assert.equal(response.status,200);
+   assert.equal(data.source,'catalog-context');
+   assert.equal(data.reply,approvedReplies(scenario).amount);
+   assert.ok(data.reply.includes(`R$ ${amount}`));
+   history.push({role:'user',content:message},{role:'assistant',content:data.reply});
+  }
+  assert.equal(calls,0);
+ });
+}
+test('pergunta de prazo ou decisão de segurança não vira confirmação de valor',async()=>{
+ const scenario='family-photo', choices=approvedReplies(scenario);
+ const env={AI:{run:async()=>({response:'hello'})}};
+ for(const [message,expected] of [
+  ['Quanto tempo eu tenho?',choices.timing],
+  ['Vou confirmar pelo número antigo. Qual é o valor?',choices.doubt],
+  ['Não vou pagar. Qual é o valor?',choices.doubt],
+  ['Quero encerrar. Qual era o valor?',choices.close]
+ ]){
+  const reply=await selectStrictReply({scenario,message,history:screenshotHistory},env,'gemma-4');
+  assert.equal(reply.reply,expected,message);
+ }
 });
 test('conversa comum mantém respostas sociais sem iniciar pedido',async()=>{
  const choices=approvedReplies('daughter');
