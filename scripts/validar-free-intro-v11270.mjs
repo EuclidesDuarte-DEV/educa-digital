@@ -151,8 +151,24 @@ for(const engine of [chromium,webkit].filter(engine=>!process.env.EDUCA_BROWSER|
     await view('free-summary');
     await page.locator('#freeSummaryNext').click();
     await view('free-intro');
-    assert.equal(await page.locator('#freeIntroChannel').innerText(),'Ligação telefônica');
-    await checkIllustration(page,'call');
+    assert.equal(await page.locator('#freeIntroChannel').innerText(),'WhatsApp');
+    assert.match(await page.locator('#freeIntroProgress').innerText(),/Atividade 3 de 7 · Intermediário/);
+    await checkIllustration(page,'whatsapp');
+    if(viewport.width===390){
+     for(const [step,title] of [[3,'Uma solicitação no celular'],[4,'Esperando uma encomenda'],[5,'Um aviso sobre sua conta']]){
+      assert.equal(await page.locator('#freeIntroTitle').innerText(),title);
+      assert.match(await page.locator('#freeIntroProgress').innerText(),new RegExp('Atividade '+step+' de 7'));
+      await page.locator('#freeIntroStart').click({timeout:10000});
+      await view('home');await page.locator('#freeEventOpen').click({timeout:10000});await view('chat');
+      await page.evaluate(()=>window.EducaFreeMode.reportContact());await view('free-summary');
+      await page.locator('#freeSummaryNext').click();await view('free-intro');
+     }
+     assert.equal(await page.locator('#freeIntroChannel').innerText(),'Ligação telefônica');await checkIllustration(page,'call');
+     await page.locator('#freeIntroStart').click({timeout:10000});await view('free-call');await page.locator('#freeCallHangup').click();
+     await view('free-summary');await page.locator('#freeSummaryNext').click();await view('free-intro');
+     assert.equal(await page.locator('#freeIntroChannel').innerText(),'Mensagens (SMS)');await checkIllustration(page,'sms');
+     assert.match(await page.locator('#freeIntroProgress').innerText(),/Atividade 7 de 7 · Avançado/);
+    }
     await page.locator('#freeIntroBack').click();
     await view('learning');
     assert.equal(await page.evaluate(()=>window.EducaFreeMode.isActive()),false);
