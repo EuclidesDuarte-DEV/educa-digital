@@ -66,10 +66,10 @@ for(const engine of [chromium,webkit]){
  try{
   for(const viewport of viewports){
    const key=engine.name()+'-'+viewport.width+'x'+viewport.height;
-   const context=await browser.newContext({viewport,hasTouch:viewport.width<1100});
+   const context=await browser.newContext({viewport,hasTouch:viewport.width<1100,serviceWorkers:'block'});
    const page=await context.newPage();
    try{
-    await page.route('**/api/**',route=>{
+    await context.route('**/api/**',route=>{
       const path=new URL(route.request().url()).pathname;
       const data=path==='/api/conta'?{ok:true,name:'Participante',phone:'65000000000',level_token:'a'.repeat(64)}:{ok:true,atividades:[]};
       return route.fulfill({status:path==='/api/conta'?201:200,contentType:'application/json',body:JSON.stringify(data)});

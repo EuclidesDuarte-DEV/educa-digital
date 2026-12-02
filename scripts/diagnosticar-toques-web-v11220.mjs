@@ -59,7 +59,7 @@ try{
     await page.locator('#freeCallVerify').tap({timeout:3000});
     console.log('DIAG_VERIFY '+name+' '+JSON.stringify({view:await page.locator('#phoneScreen').getAttribute('data-current-view')}));
    }catch(err){console.log('DIAG_VERIFY_FAIL '+name+' '+String(err).slice(0,900));fail++;}
-   // Perfeito percurso do participante: WhatsApp com foto -> LIA -> chamada do banco.
+   // Percurso completo: WhatsApp com foto -> LIA -> três WhatsApps -> ligação -> SMS.
    // Sem criar contas, ligar de verdade ou efetuar Pix.
    try{
      await page.evaluate(()=>{window.EducaFreeMode.stop();window.EducaFreeMode.start();window.EducaFreeMode.triggerEvent();});
@@ -75,6 +75,17 @@ try{
      await page.locator('#freeIntroStart').tap({timeout:10000});
      await page.locator('#freeVideoView.is-active').waitFor({state:'visible',timeout:8000});
      await page.locator('#freeVideoHangup').tap({timeout:8000});
+     for(const [step,title] of [[3,'Uma solicitação no celular'],[4,'Esperando uma encomenda'],[5,'Um aviso sobre sua conta']]){
+       await page.locator('#freeSummaryNext').tap({timeout:8000});
+       await page.locator('#freeIntroView.is-active').waitFor({state:'visible',timeout:8000});
+       if(await page.locator('#freeIntroTitle').innerText()!==title)throw Error('História inesperada na atividade '+step);
+       await page.locator('#freeIntroStart').tap({timeout:10000});
+       await page.locator('#freeEventOpen').tap({timeout:8000});
+       await page.locator('#chatView.is-active').waitFor({state:'visible',timeout:8000});
+       await page.locator('#chatView .chat-header-actions button[aria-label="Menu"]').tap({timeout:8000});
+       await page.locator('#freeContactMoreMenu [data-fc="block"]').tap({timeout:8000});
+       await page.locator('#freeSummaryView.is-active').waitFor({state:'visible',timeout:8000});
+     }
      await page.locator('#freeSummaryNext').tap({timeout:8000});
      await page.locator('#freeIntroStart').tap({timeout:10000});
      await page.locator('#freeCallView.is-active').waitFor({state:'visible',timeout:8000});
