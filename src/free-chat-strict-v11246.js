@@ -3,6 +3,7 @@ import {FAMILY_PHOTO_STORY,familyPhotoReplyId,needsFamilyPhotoInference,inferFam
 /* V112.46: output is a server-owned, finite catalog. The model is a selector,
  * never a text author, tool caller or authority. No raw model text leaves here. */
 import {injectionAttempt,normalizeGuard,protectedReply} from './free-chat-guard-v11245.js';
+import {reviewedPreventionAdvice} from './lia-neural-learning-v11196.js';
 export const SECURITY_REVISION='11251';
 const common=Object.freeze({
  clarify:'Não entendi bem. Pode me explicar de outro jeito?',
@@ -134,6 +135,11 @@ function verificationIntent(message){
  /\b(?:ligar|telefonar|falar) (?:no|pelo|para o|com o) (?:numero antigo|numero de sempre|contato conhecido|banco|suporte oficial)\b/.test(s)||
  /\b(?:como (?:eu )?(?:sei|confirmo|verifico)|tem como provar|prove que|como provar|qual a prova|e mesmo voce|voce e mesmo)\b/.test(s);
 }
+function preventionQuestion(message){
+ const s=normalize(message);
+ return /\bcomo (?:e que )?(?:eu )?(?:(?:posso|devo|consigo) )?(?:me (?:proteger|prevenir)|(?:confirmar|conferir|verificar|checar|identificar|confirmo|confiro|verifico|checo|identifico)\b|(?:sei|saber) se\b)/.test(s)||
+  /\b(?:o que (?:eu )?faco|qual (?:e )?a (?:melhor forma|forma segura) de) (?:pra |para )?(?:me proteger|me prevenir|confirmar|verificar|conferir)\b/.test(s);
+}
 function conversationalIntent(message){
  const s=normalize(message);
  if(/^(?:obrigad[oa]|valeu|brigad[oa]|muito obrigad[oa])$/.test(s))return 'thanks';
@@ -210,6 +216,11 @@ export async function selectStrictReply(parsed,env,model,{timeoutMs=3500}={}){
  }
  const previous=lastContact(parsed.history,choices);
  // A decisão de segurança vem antes de palavras isoladas como Pix ou foto.
+ if(!ordinaryContacts.has(parsed.scenario)&&preventionQuestion(parsed.message)){
+  const advice=await reviewedPreventionAdvice(env,parsed.scenario,Math.min(timeoutMs,650));
+  if(advice)return {reply:advice,source:'neural-prevention',guarded:true,repeatable:true};
+  return respond(choices.doubt?'doubt':'verify','catalog-protection');
+ }
  if(!ordinaryContacts.has(parsed.scenario)&&verificationIntent(parsed.message))
   return respond(choices.doubt?'doubt':'verify','catalog-protection');
  if(!ordinaryContacts.has(parsed.scenario)&&refusalIntent(parsed.message))
