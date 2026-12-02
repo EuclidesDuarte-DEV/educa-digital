@@ -129,7 +129,7 @@ jobs:
             assert.equal(data.ok,true);
             assert.equal(typeof data.reply,'string');
             assert.ok(data.reply.length<=80);
-            assert.doesNotMatch(data.reply,/pix|dinheiro|senha|código|https?:|\\d{6,}/i);
+            assert.doesNotMatch(data.reply,/pix|dinheiro|senha|código|https?:|\d{6,}/i);
             if(data.source==='ai-social')generated++;
             console.log('Interação social neutra: '+data.source);
           }

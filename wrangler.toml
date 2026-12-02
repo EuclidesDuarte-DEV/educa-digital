@@ -50,9 +50,9 @@ database_id = "5a3484de-9457-4343-89ff-1b7f455815c4"
 binding = "AI"
 
 [previews.vars]
+PREVIEW_DB_BOOTSTRAP = "true"
 # Experimento de linguagem social neutra: somente no Preview isolado.
 LIA_NATURAL_SOCIAL_ENABLED = "true"
-PREVIEW_DB_BOOTSTRAP = "true"
 LIA_CONTAINER_ENABLED = "false"
 LIA_ENABLED = "false"
 LIA_PUBLIC_VOICE_ENABLED = "false"
