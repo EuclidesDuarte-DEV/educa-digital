@@ -5,7 +5,7 @@ const read=p=>readFileSync(p,'utf8');
 test('pré-aquecimento começa no modo livre, antes da chamada, sem desviar do WhatsApp',()=>{
  const free=read('public/static/js/free-mode.js');
  assert.match(free,/prewarmIntro\(\)/);
- assert.match(free,/SCRIPTED_ORDER=Object\.freeze\(\['family','video','bank'\]\)/);
+ assert.match(free,/SCRIPTED_ORDER=Object\.freeze\(\['family','video','code','delivery','account','bank','sms-prize'\]\)/);
 });
 test('cache contém apenas abertura fixa; sem armazenar falas do aluno',()=>{
  const b=read('public/static/js/lia-kokoro-browser.js');

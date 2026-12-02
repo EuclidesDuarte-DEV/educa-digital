@@ -121,7 +121,10 @@ try {
    await overlay.locator('[data-fc="report"]').click();
    await page.waitForFunction(()=>document.querySelector('#freeSummaryTitle')?.textContent.includes('Situação concluída'),null,{timeout:1500});
    await page.locator('#freeSummaryNext').click();
-   await page.waitForFunction(()=>document.querySelector('#phoneScreen')?.dataset.currentView==='free-video',null,{timeout:2500});
+   await page.waitForFunction(()=>document.querySelector('#phoneScreen')?.dataset.currentView==='free-intro',null,{timeout:2500});
+   assert.equal(await page.locator('#freeIntroChannel').innerText(),'Videochamada');
+   await page.locator('#freeIntroStart').click({timeout:10000});
+   await page.waitForFunction(()=>document.querySelector('#phoneScreen')?.dataset.currentView==='free-video',null,{timeout:5000});
    assert.equal(await page.evaluate(()=>window.EducaFreeMode.videoState()),'video');
    console.log('OK '+name+': foto nítida, perfil, menu, busca, favoritos, silenciar, tema, denúncia e LIA');
   }finally{await page.close();}

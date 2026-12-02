@@ -29,7 +29,7 @@ test('V111.24: Kokoro phonemes measured by audio chunks, not claimed sample-accu
  assert.match(js,/dataset\.viseme/);
 });
 test('V111.24: core module sequence and no real Pix',()=>{
- assert.match(mode,/\['family','video','bank'\]/);
+ assert.match(mode,/\['family','video','code','delivery','account','bank','sms-prize'\]/);
  assert.match(mode,/CHAVE-TREINO-/);
  assert.doesNotMatch(mode,/pix\.com\.br\/v1\/transfer/);
 });

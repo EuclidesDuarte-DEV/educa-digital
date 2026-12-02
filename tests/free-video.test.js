@@ -13,7 +13,7 @@ test('V110 mantém Android e WhatsApp originais e acrescenta uma tela de vídeo 
  assert.ok(existsSync('public/static/img/lips/ah.webp'));
 });
 test('Videochamada é o segundo desafio (após WhatsApp) e não um botão do menu',()=>{
- assert.match(m,/SCRIPTED_ORDER=Object\.freeze\(\['family','video','bank'\]\)/);
+ assert.match(m,/SCRIPTED_ORDER=Object\.freeze\(\['family','video','code','delivery','account','bank','sms-prize'\]\)/);
  assert.match(m,/video\(\)\?\.incoming\(s\)/);
  assert.doesNotMatch(h,/id="freeNextBtn"/);
 });
