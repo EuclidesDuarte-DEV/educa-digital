@@ -115,6 +115,27 @@ jobs:
             console.log('V112.65: diálogo e recusas OK em '+route);
           }
           NODE
+      - name: Validar geração social neutra com Gemma real no Preview
+        run: |
+          node --input-type=module <<'NODE'
+          import assert from 'node:assert/strict';
+          const root=process.env.PREVIEW_URL;
+          assert.match(new URL(root).hostname,/^[a-z0-9-]+-educa-digital\.educamaisdigital\.workers\.dev$/);
+          let generated=0;
+          for(const [scenario,message] of [['friend','Oi'],['daughter','Olá'],['friend','Obrigado'],['daughter','Entendi']]){
+            const res=await fetch(root+'/api/modo-livre/conversar-web',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({scenario,message,history:[]}),signal:AbortSignal.timeout(15000)});
+            const data=await res.json();
+            assert.equal(res.status,200);
+            assert.equal(data.ok,true);
+            assert.equal(typeof data.reply,'string');
+            assert.ok(data.reply.length<=80);
+            assert.doesNotMatch(data.reply,/pix|dinheiro|senha|código|https?:|\\d{6,}/i);
+            if(data.source==='ai-social')generated++;
+            console.log('Interação social neutra: '+data.source);
+          }
+          assert.ok(generated>=1,'Nenhuma fala social gerada: conferir flag, latência ou formato do modelo.');
+          console.log('Geração social real confirmada em '+generated+' de 4 interações.');
+          NODE
       - name: Cadastro demonstrativo e banco de Preview
         run: |
           node --input-type=module <<'NODE'
