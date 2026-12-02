@@ -24,6 +24,12 @@ const CATALOG=Object.freeze([
   content:'Desconfie de links recebidos em mensagens de bancos, entregas ou promoções. Acesse o serviço pelo aplicativo oficial ou endereço digitado diretamente; não informe senhas ou códigos.',
   source:'https://cartilha.cert.br/'}
 ]);
+const PREVENTION_NOTES=Object.freeze({
+ family:'verified-bc-family','family-photo':'verified-bc-family',relative:'verified-bc-family',video:'verified-bc-family',
+ bank:'verified-bc-bank','sms-bank':'verified-cert-sms',
+ account:'verified-cert-sms',code:'verified-cert-sms',delivery:'verified-cert-sms','sms-delivery':'verified-cert-sms',
+ prize:'verified-cert-sms','sms-prize':'verified-cert-sms'
+});
 export const NEURAL_SQL=[
  `CREATE TABLE IF NOT EXISTS lia_kb_nodes (
  id TEXT PRIMARY KEY, title TEXT NOT NULL,
@@ -53,6 +59,21 @@ export const NEURAL_SQL=[
  ...TRAINING_EXAMPLES_SQL
 ];
 const s=(db,query,...args)=>db.prepare(query).bind(...args);
+// Confirma a publicação da orientação oficial no Neural. O texto exibido
+// é a redação revisada do catálogo, com fonte e conteúdo conferidos no D1.
+export async function reviewedPreventionAdvice(env,scenario,timeoutMs=650){
+ const note=CATALOG.find(entry=>entry.id===PREVENTION_NOTES[scenario]);
+ if(!note||!env?.DB)return '';
+ let timer;
+ try{
+  const deadline=new Promise(resolve=>{timer=setTimeout(()=>resolve(null),timeoutMs);});
+  const published=await Promise.race([s(env.DB,`SELECT id FROM lia_kb_nodes
+    WHERE id=? AND source=? AND content=? AND category='conhecimento'
+      AND status='published' AND visibility='public'`,note.id,note.source,note.content).first(),deadline]);
+  return published?.id===note.id?note.content:'';
+ }catch(_){return '';}
+ finally{clearTimeout(timer);}
+}
 const pubNotes=()=>CATALOG.length;
 export async function setupNeuralDB(env){
  if(env?.LIA_NEURAL_AUTO_SETUP!=='true'||!env?.DB)return false;

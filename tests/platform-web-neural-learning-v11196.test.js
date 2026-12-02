@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import worker from '../src/worker.js';
 import {responderModoLivre} from '../src/free-chat.js';
+import {approvedReplies,selectStrictReply} from '../src/free-chat-strict-v11246.js';
 import {
  setupNeuralDB,NEURAL_SQL,classifyTrainingTurn,saveLearningTurn,
  trainingOutcome,trainingReadiness
@@ -42,6 +43,12 @@ function memoryD1(){
     },
     async first(){
      queries.push({query,args,read:true});
+     if(query.startsWith('SELECT id FROM lia_kb_nodes')){
+      const [id,source,content]=args;
+      const note=nodes.get(id);
+      return note?.status==='published'&&note.visibility==='public'&&note.category==='conhecimento'&&
+        note.source===source&&note.content===content?{id}:null;
+     }
      if(query.includes('sqlite_master')){
       const name=args[0]||query.match(/name='(\w+)'/)?.[1];
       return schema.has(name)?{name}:null;
@@ -138,6 +145,50 @@ test('V111.96 — Worker ativa Neural com fontes oficiais e diagnostica RAG',asy
  assert.equal(payload.rag_active,true);
  assert.equal(payload.learning_ready,true);
  assert.equal(payload.raw_chat_stored,false);
+});
+test('Modo Livre consulta o Neural nas perguntas de prevenção pelo canal',async()=>{
+ const DB=memoryD1(),env={DB,AI:{run(){assert.fail('Orientação revisada não deve depender do modelo');}}};
+ await setupNeuralDB({...env,LIA_NEURAL_AUTO_SETUP:'true'});
+ DB.queries.length=0;
+ const route='/api/modo-livre/conversar-web';
+ const cases=[
+  ['family-photo','Como posso confirmar se é você?','verified-bc-family'],
+  ['video','Como é que eu confirmo essa identidade?','verified-bc-family'],
+  ['bank','O que faço para me proteger?','verified-bc-bank'],
+  ['sms-delivery','Como posso verificar a entrega?','verified-cert-sms']
+ ];
+ for(const [scenario,message,note] of cases){
+  const response=await worker.fetch(post(route,{scenario,message,history:[]}),env);
+  assert.equal(response.status,200);
+  const data=await response.json();
+  assert.equal(data.source,'neural-prevention');
+  assert.equal(data.guarded,true);
+  assert.equal(data.reply,DB.nodes.get(note).content);
+  assert.equal(DB.queries.at(-1).args[0],note);
+ }
+ assert.equal(DB.queries.length,cases.length);
+ assert.ok(DB.queries.every(query=>query.read));
+});
+test('Neural ignora uma nota privada, alterada ou lenta e mantém orientação segura',async()=>{
+ const DB=memoryD1();
+ await setupNeuralDB({DB,LIA_NEURAL_AUTO_SETUP:'true'});
+ const scenario='family-photo',message='Como posso confirmar se é você?';
+ const note=DB.nodes.get('verified-bc-family');
+ const env={DB,AI:{run(){assert.fail('Falha do Neural deve usar proteção local');}}};
+ const select=(override=env)=>selectStrictReply({scenario,message,history:[]},override,'gemma-4',{timeoutMs:20});
+ note.visibility='private';
+ assert.equal((await select()).reply,approvedReplies(scenario).doubt);
+ note.visibility='public';
+ note.content='Conteúdo alterado.';
+ assert.equal((await select()).source,'catalog-protection');
+ const slow={prepare(){return {bind(){return {first:()=>new Promise(()=>{})};}};}};
+ assert.equal((await select({...env,DB:slow})).source,'catalog-protection');
+ DB.queries.length=0;
+ for(const [text,expected] of [['Quero encerrar. Como posso confirmar?',approvedReplies(scenario).close],
+  ['Você precisa de quantos?',approvedReplies(scenario).amount]]){
+  assert.equal((await selectStrictReply({scenario,message:text,history:[]},env,'gemma-4')).reply,expected);
+ }
+ assert.equal(DB.queries.length,0);
 });
 test('V111.96 — resposta Web usa conhecimento oficial e não muda canais nativos',async()=>{
  const db=memoryD1(),prompts=[],env={DB:db,LIA_NEURAL_AUTO_SETUP:'true',
