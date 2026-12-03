@@ -591,8 +591,11 @@ async function rotearApi(request, env, url, ctx) {
   }
   if (metodo === 'POST' && rota === '/api/lia/training/outcome')
     return trainingOutcome(request,env);
-  if (metodo === 'GET' && rota === '/api/lia/neural/health')
-    return responder({ok:true,...await neuralReadiness(env),...await trainingReadiness(env)});
+  if (metodo === 'GET' && rota === '/api/lia/neural/health') {
+    const health=await neuralReadiness(env);
+    const valid=health.schema_ready===true&&health.counts_valid===true;
+    return responder({ok:valid,...health,...await trainingReadiness(env)},valid?200:503);
+  }
   if (rota === '/api/lia/neural' || rota.startsWith('/api/lia/neural/'))
     return neuralApi(request,env,url);
   if (metodo === 'GET' && rota === '/api/modo-livre/capacidades') {
