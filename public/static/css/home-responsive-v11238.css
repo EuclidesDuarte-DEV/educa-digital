@@ -48,6 +48,9 @@ html:not(.educa-fullscreen-active) body.home-training-page:not(.prototype-focus)
  border:1px solid #cfe0f3;border-radius:14px;background:#f3f8ff;color:#173a65;
 }
 #phoneScreen #learningView .learning-account-options p{margin:0;line-height:1.45;overflow-wrap:anywhere;}
+#phoneScreen #learningView .learning-account-options > [hidden]{display:none!important;}
+html.educa-fullscreen-active #startModal{z-index:230;}
+html.educa-fullscreen-active #returnModal{z-index:231;}
 html:not(.educa-fullscreen-active) body.home-training-page:not(.prototype-focus) #inicio #startNowBtn{
  display:flex!important;align-items:center!important;justify-content:space-between!important;
  width:100%!important;max-width:none!important;min-width:0!important;

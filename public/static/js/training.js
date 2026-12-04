@@ -45,6 +45,9 @@
   const heroActionNote = $('#heroActionNote');
   const logoutBtn = $('#logoutBtn');
   const learningAccountOptions = $('#learningAccountOptions');
+  const learningGuestNote = $('#learningGuestNote');
+  const learningSaveProgressBtn = $('#learningSaveProgressBtn');
+  const learningStartGuestBtn = $('#learningStartGuestBtn');
   const returnModal = $('#returnModal');
   const returnPhoneStep = $('#returnPhoneStep');
   const returnCodeStep = $('#returnCodeStep');
@@ -985,9 +988,13 @@
 
   function updateLearningAccessUI() {
     const registered = accessMode === 'registered' || progressSaved;
+    const guest = accessMode === 'guest';
     learningAccess?.classList.toggle('registered', registered);
     learningAccess?.classList.toggle('demo', !registered);
-    if (learningAccountOptions) learningAccountOptions.hidden = accessMode !== 'guest';
+    if (learningAccountOptions) learningAccountOptions.hidden = !registered && !guest;
+    if (learningGuestNote) learningGuestNote.hidden = !guest;
+    if (learningSaveProgressBtn) learningSaveProgressBtn.hidden = !guest;
+    if (learningStartGuestBtn) learningStartGuestBtn.hidden = !registered;
     if (learningAccessText) learningAccessText.textContent = registered
       ? 'Escolha qualquer assunto ou atividade, na ordem que preferir.'
       : 'Você está no Modo Convidado.';
@@ -1218,6 +1225,7 @@
   }
 
   function getRememberedUser() {
+    if (accessMode === 'guest') return null;
     try {
       const raw = localStorage.getItem('educaRememberedUser');
       return raw ? JSON.parse(raw) : null;
@@ -1347,15 +1355,14 @@
       if (startNowLabel) startNowLabel.textContent = 'Continuar meu treino';
       if (heroActionNote) heroActionNote.textContent = 'Seu progresso está salvo neste aparelho';
       if (logoutBtn) logoutBtn.hidden = false;
-      if (startGuestBtn) startGuestBtn.hidden = true;
     } else {
+      participantName = '';
       progressSaved = false;
       if (accessMode !== 'guest') accessMode = 'pretest';
       if (headerTrust) headerTrust.textContent = 'Pré-teste gratuito';
       if (startNowLabel) startNowLabel.textContent = 'Entrar e salvar progresso';
       if (heroActionNote) heroActionNote.textContent = 'Pré-teste gratuito';
       if (logoutBtn) logoutBtn.hidden = true;
-      if (startGuestBtn) startGuestBtn.hidden = false;
     }
     updateLearningAccessUI();
   }
@@ -1393,12 +1400,14 @@
   async function openExistingAccountCode(phone) {
     const digits = String(phone || '').replace(/\D/g, '');
     if (digits.length < 10 || digits.length > 11) throw new Error('Digite um celular válido com DDD.');
+    const requestedMode = accessMode;
     const response = await fetch('/api/login/codigo', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ phone: digits })
     });
     const data = await response.json();
+    if (accessMode !== requestedMode) return;
     if (!response.ok) throw new Error(data.message || 'Não foi possível encontrar seu treino.');
     returningPhone = digits;
     if (returnPhone) returnPhone.value = formatPhone(digits);
@@ -1708,7 +1717,7 @@
   function openBankView(name) {
     clearGuide();
     setView(name);
-    if (bankGreeting && participantName) bankGreeting.textContent = `Olá, ${participantName.trim().split(/\s+/)[0]}`;
+    if (bankGreeting) bankGreeting.textContent = `Olá, ${participantName.trim().split(/\s+/)[0] || 'visitante'}`;
   }
 
   function guideBankPixAction(action) {
@@ -1990,16 +1999,23 @@
   logoutBtn?.addEventListener('click', performLogout);
   focusLogoutBtn?.addEventListener('click', performLogout);
   function startGuestTraining() {
-    if (accessMode !== 'pretest' || quickSaveBtn?.disabled || requestingReturnCode || confirmingReturnCode) return;
+    if (accessMode === 'guest' || quickSaveBtn?.disabled || requestingReturnCode || confirmingReturnCode) return;
     closeStartModal();
+    quickStartForm?.reset();
+    returnPhoneForm?.reset();
+    returnCodeForm?.reset();
+    returningPhone = '';
+    govSessionActive = false;
     accessMode = 'guest';
     pretestFinished = false;
+    updateReturningUI();
     window.dispatchEvent(new CustomEvent('educa:account-change'));
     startTraining({ focus: true });
     learningGreeting?.focus({ preventScroll: true });
   }
   startGuestBtn?.addEventListener('click', startGuestTraining);
   startModalGuestBtn?.addEventListener('click', startGuestTraining);
+  learningStartGuestBtn?.addEventListener('click', startGuestTraining);
   $('#startNowBtn')?.addEventListener('click', () => {
     const user = getRememberedUser();
     if (user?.name && user?.phone) {
@@ -2141,7 +2157,7 @@
     if (!waMenu.contains(event.target) && event.target !== waMoreBtn) waMenu.hidden = true;
   });
 
-  $('#learningSaveProgressBtn')?.addEventListener('click', () => openStartModal());
+  learningSaveProgressBtn?.addEventListener('click', () => openStartModal());
   $$('[data-learning-topic]').forEach(btn => {
     btn.addEventListener('click', () => {
       nativeHaptic('tap');

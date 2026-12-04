@@ -10,7 +10,7 @@ for(const engine of [chromium,webkit]){
    await page.route('**/api/**',async route=>{
     const req=route.request(),path=new URL(req.url()).pathname;
     let data={ok:true};
-    if(path==='/api/conta')data={ok:true,name:'Participante',phone,level_token:'a'.repeat(64)};
+    if(path==='/api/conta')data={ok:true,name:'Pessoa Teste',phone,level_token:'a'.repeat(64)};
     if(path==='/api/progresso'&&req.method()==='POST')completions.push(req.postDataJSON());
     if(path==='/api/progresso'&&req.method()==='GET')data.atividades=[];
     if(path==='/api/modo-livre/nivel')data.xp=80;
@@ -55,6 +55,33 @@ for(const engine of [chromium,webkit]){
     await page.waitForFunction(()=>window.EducaWebGamification?.getSnapshot().xp===80);
     await page.reload({waitUntil:'domcontentloaded'});
     await page.waitForFunction(()=>window.EducaWebGamification?.getSnapshot().xp===80);
+    const savedAccount=await page.evaluate(()=>localStorage.getItem('educaRememberedUser'));
+    assert.equal(await page.locator('#startNowLabel').innerText(),'Continuar meu treino');
+    assert.ok(await page.locator('#startGuestBtn').isVisible(),'A conta lembrada deve oferecer Modo Convidado na entrada.');
+    await page.locator('#startGuestBtn').click();
+    await page.waitForFunction(()=>window.EducaFreeView.isGuestTraining()&&document.querySelector('#learningView').classList.contains('is-active'));
+    assert.equal(await page.locator('#learningGreeting').innerText(),'O que você quer aprender hoje?');
+    assert.equal(await page.evaluate(()=>window.EducaWebGamification.getSnapshot().xp),0);
+    assert.equal(await page.evaluate(()=>localStorage.getItem('educaRememberedUser')),savedAccount);
+    await page.locator('#learningView [data-learning-topic="pix"]').click();
+    await check('module-path');
+    assert.equal(await page.locator('[data-module-lesson="0"]').evaluate(el=>el.classList.contains('is-complete')),false);
+    page.once('dialog',dialog=>dialog.accept());
+    await page.locator('#focusLogoutBtn').click();
+    await check('home');
+    assert.equal(await page.evaluate(()=>localStorage.getItem('educaRememberedUser')),savedAccount);
+    await page.locator('#startNowBtn').click();
+    await page.waitForFunction(()=>document.querySelector('#learningView').classList.contains('is-active')&&document.querySelector('#prototypeBoot').hidden);
+    assert.equal(await page.locator('#learningGreeting').innerText(),'Pessoa, o que você quer aprender hoje?');
+    await page.locator('#learningView [data-learning-topic="pix"]').click();
+    await check('module-path');
+    assert.equal(await page.locator('[data-module-lesson="0"]').evaluate(el=>el.classList.contains('is-complete')),true);
+    await page.locator('#modulePathBack').click();
+    await page.locator('#quickPhone').evaluate((input,value)=>{input.value=value;},phone);
+    await page.locator('#learningStartGuestBtn').click();
+    assert.equal(await page.evaluate(()=>window.EducaFreeView.isGuestTraining()),true);
+    await page.locator('#learningSaveProgressBtn').click();
+    assert.equal(await page.locator('#quickPhone').inputValue(),'');
     console.log('PRETEST_ISOLATION_V11267_OK',engine.name(),viewport.width);
    }finally{await page.close();}
   }
