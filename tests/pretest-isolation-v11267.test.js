@@ -50,18 +50,21 @@ test('guardas de navegação precedem a alteração de estado', () => {
   assert.match(free,/!bridge\(\)\?\.canFreeMode\?\.\(\)/);
 });
 
-test('conclusão do pré-teste é vinculada apenas ao telefone autenticado e repetida após falha', async () => {
+test('pré-teste pendente e atividades de convidado são vinculados à conta e sincronizados após falha', async () => {
   const storage = new Map(), requests = [];
   let phone = '65900000001', success = false;
+  const legacyKey = 'lessons:65900000001:pretest-pending';
+  const pendingKey = 'lessons:65900000001:guest-progress-pending';
+  storage.set(legacyKey, '1');
   const c = vm.createContext({
     getRememberedUser: () => ({phone}),
     lessonKey: (t,i) => t+':'+i,
     lessonsKey: p => 'lessons:'+p,
-    guestCompletedLessons: new Set(['pix:0']),
+    guestCompletedLessons: new Set(['pix:0', 'whatsapp:0']),
     completedLessons: new Set(),
     selectLessonsOwner: () => {},
     persistLessons: () => {},
-    learningTopics: {pix:{lessons:[['','', 'pix-recipient']]}},
+    learningTopics: {pix:{lessons:[['','', 'pix-recipient']]}, whatsapp:{lessons:[['','', 'wa-message']]}},
     localStorage: {setItem:(k,v)=>storage.set(k,v),getItem:k=>storage.get(k),removeItem:k=>storage.delete(k)},
     window: {addEventListener:()=>{}},
     fetch: async (url, options) => {
@@ -70,23 +73,24 @@ test('conclusão do pré-teste é vinculada apenas ao telefone autenticado e rep
     }
   });
   vm.runInContext(between('  async function syncProgressEvent(', '  async function loadServerProgress('), c);
-  c.attachGuestPretest(phone);
+  c.attachGuestProgress(phone);
   await new Promise(resolve=>setImmediate(resolve));
   assert.equal(c.guestCompletedLessons.size,0);
   assert.ok(c.completedLessons.has('pix:0'));
-  assert.equal(storage.get('lessons:65900000001:pretest-pending'),'1');
+  assert.ok(c.completedLessons.has('whatsapp:0'));
+  assert.deepEqual(JSON.parse(storage.get(pendingKey)),['pix-recipient','wa-message']);
+  assert.equal(storage.has(legacyKey),false);
   phone = '65900000002';
-  await c.flushPretestProgress(phone);
-  assert.equal(requests.length,1);
+  await c.flushGuestProgress('65900000001');
+  assert.equal(requests.length,2);
   assert.equal(requests[0].phone,'65900000001');
   phone = '65900000001';
   success = true;
-  await c.flushPretestProgress(phone);
-  assert.equal(requests.length,2);
-  assert.equal(requests[1].activity_code,'pix-recipient');
-  assert.equal(storage.has('lessons:65900000001:pretest-pending'),false);
-  await c.flushPretestProgress(phone);
-  assert.equal(requests.length,2);
+  await c.flushGuestProgress(phone);
+  assert.deepEqual(requests.slice(2).map(e=>e.activity_code),['pix-recipient','wa-message']);
+  assert.equal(storage.has(pendingKey),false);
+  await c.flushGuestProgress(phone);
+  assert.equal(requests.length,4);
 });
 
 test('renovação do token mantém XP e fila local separados por conta', () => {

@@ -8,6 +8,7 @@
   const learning=document.querySelector('#learningView .learning-header');
   if (!phone || !learning) return;
   const STORE='educaWebModoLivreNivelV11182';
+  const GUEST_SESSION=STORE+':guest-session';
   const MAX_XP=9999;
   const LEVELS=[
     {name:'Novato',min:0,next:80},
@@ -21,6 +22,7 @@
   const clamp=n=>Math.max(0,Math.min(MAX_XP,Math.floor(Number(n)||0)));
   const tierFor=xp=>xp>=210?3:xp>=80?2:1;
   function accountInfo(){
+    if(window.EducaFreeView?.isGuestTraining?.())return {key:GUEST_SESSION,registered:false,token:''};
     try{
       const user=JSON.parse(localStorage.getItem('educaRememberedUser')||'null');
       const phone=String(user?.phone||'').replace(/\D/g,'');
@@ -30,7 +32,7 @@
   }
   function restore(key){
     try{
-      const d=JSON.parse(localStorage.getItem(key)||'{}');
+      const d=key===GUEST_SESSION?{}:JSON.parse(localStorage.getItem(key)||'{}');
       const pending=Array.isArray(d.pending)?d.pending.filter(e=>/^[a-zA-Z0-9_-]{12,80}$/.test(e?.eventId||'')&&['safe','risk'].includes(e?.outcome)):[];
       const confirmed=clamp(d.confirmed??d.xp);
       return {xp:clamp(d.xp),confirmed,pending,synced:false,authRequired:false};
@@ -40,6 +42,7 @@
   let dialog=null, focusBefore=null;
   const syncing=new Set();
   function persist(target=model,key=account.key){
+    if(key===GUEST_SESSION)return;
     try{localStorage.setItem(key,JSON.stringify({xp:target.xp,confirmed:target.confirmed,pending:target.pending}));}catch(_){}
   }
   function recalculate(target){
@@ -159,7 +162,7 @@
     sheet.append(element('p','ed-modo-count',info.next?info.xp+' de '+info.next+' XP para o próximo nível':info.xp+' XP acumulados · nível máximo'));
     sheet.append(element('p','ed-modo-info','Somente decisões tomadas no Modo Livre mudam seu nível.'));
     sheet.append(element('p','ed-modo-info','Decisão segura: +20 XP. Decisão arriscada: −15 XP. Erros da IA ou da conexão não retiram pontos.'));
-    sheet.append(element('p','ed-modo-footnote',!account.registered?'Progresso de visitante neste navegador.':model.synced?'Nível sincronizado com sua conta.':account.token&&!model.authRequired?'Nível salvo nesta conta; sincronização pendente.':'Nível salvo nesta conta neste aparelho. Entre novamente para ativar a sincronização.'));
+    sheet.append(element('p','ed-modo-footnote',account.key===GUEST_SESSION?'Seu XP de convidado fica disponível durante esta visita.':!account.registered?'Progresso de visitante neste navegador.':model.synced?'Nível sincronizado com sua conta.':account.token&&!model.authRequired?'Nível salvo nesta conta; sincronização pendente.':'Nível salvo nesta conta neste aparelho. Entre novamente para ativar a sincronização.'));
     if(account.registered&&(!account.token||model.authRequired)){
       const renew=element('button','ed-modo-close-session','Entrar novamente para sincronizar');
       renew.type='button';

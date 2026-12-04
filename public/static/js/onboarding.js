@@ -21,8 +21,8 @@
     {
       selector: '#startNowBtn',
       title: 'Comece seu treino aqui',
-      description: 'Toque em “Começar meu treino” para entrar no ambiente de prática do Educa+ Digital.',
-      targetLabel: 'Começar meu treino'
+      description: 'Entre com seu celular para guardar seu progresso ou escolha praticar como convidado.',
+      targetLabel: 'Entrar e salvar progresso'
     },
     {
       selector: '[data-open-app="bank"]',
