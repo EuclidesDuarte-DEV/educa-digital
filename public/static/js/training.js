@@ -633,7 +633,7 @@
   }
 
   // Ponte opcional: o modo livre navega sem alterar as atividades guiadas.
-  window.EducaFreeView = { setView, openLearningHub, isTraining: () => trainingStarted, canFreeMode: () => !pretestLocked(), canNavigateSystem: () => !pretestLocked(), reauthenticateLevel };
+  window.EducaFreeView = { setView, openLearningHub, isTraining: () => trainingStarted, isGuestTraining: () => accessMode === 'guest', canFreeMode: () => !pretestLocked(), canNavigateSystem: () => !pretestLocked(), reauthenticateLevel };
 
   function clearGuide({ keepState = false } = {}) {
     guideEpoch += 1;
@@ -1951,7 +1951,13 @@
     if (document.fullscreenElement) {
       document.exitFullscreen?.().catch(() => {});
     }
-    clearRememberedUser();
+    if (guest) {
+      accessMode = 'pretest';
+      updateReturningUI();
+      window.dispatchEvent(new CustomEvent('educa:account-change'));
+    } else {
+      clearRememberedUser();
+    }
 
     // Zere o estado ANTES de restaurar o pré-teste; caso contrário,
     // applyLandingPretest() interpreta que o treino ainda está aberto.
@@ -1988,6 +1994,7 @@
     closeStartModal();
     accessMode = 'guest';
     pretestFinished = false;
+    window.dispatchEvent(new CustomEvent('educa:account-change'));
     startTraining({ focus: true });
     learningGreeting?.focus({ preventScroll: true });
   }
