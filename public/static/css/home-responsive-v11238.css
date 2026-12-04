@@ -29,6 +29,25 @@ html:not(.educa-fullscreen-active) body.home-training-page:not(.prototype-focus)
 html:not(.educa-fullscreen-active) body.home-training-page:not(.prototype-focus) #inicio .hero-actions{
  margin:24px 0 0!important;width:100%!important;max-width:420px!important;
 }
+#inicio .hero-actions:has(.hero-guest:not([hidden])){
+ display:flex!important;flex-direction:column!important;align-items:stretch!important;gap:10px!important;
+}
+#inicio .hero-guest{
+ width:100%;min-width:0;min-height:52px;padding:12px 20px;
+ border:2px solid #2766be;border-radius:16px;background:#fff;color:#154884;
+ font-family:var(--font-title);font-weight:800;font-size:calc(17px * var(--ed-font-factor,1));
+ line-height:1.35;text-align:left;overflow-wrap:anywhere;cursor:pointer;
+}
+#inicio .hero-guest:hover{background:#eef5ff;}
+#inicio .hero-guest:focus-visible,#startModalGuestBtn:focus-visible{
+ outline:3px solid #154884;outline-offset:3px;
+}
+#inicio .hero-guest[hidden],#startModalGuestBtn[hidden]{display:none!important;}
+#phoneScreen #learningView .learning-surface>.learning-account-options{
+ order:4!important;gap:8px;margin:8px 0;padding:12px;
+ border:1px solid #cfe0f3;border-radius:14px;background:#f3f8ff;color:#173a65;
+}
+#phoneScreen #learningView .learning-account-options p{margin:0;line-height:1.45;overflow-wrap:anywhere;}
 html:not(.educa-fullscreen-active) body.home-training-page:not(.prototype-focus) #inicio #startNowBtn{
  display:flex!important;align-items:center!important;justify-content:space-between!important;
  width:100%!important;max-width:none!important;min-width:0!important;

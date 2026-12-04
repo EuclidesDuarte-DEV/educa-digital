@@ -31,6 +31,7 @@
   const startModal = $('#startModal');
   const startModalTitle = $('#startModalTitle');
   const startModalIntro = $('#startModalIntro');
+  const startModalGuestBtn = $('#startModalGuestBtn');
   const quickStartForm = $('#quickStartForm');
   const quickName = $('#quickName');
   const quickPhone = $('#quickPhone');
@@ -40,6 +41,7 @@
   let progressSaved = false;
   const headerTrust = $('#headerTrust');
   const startNowLabel = $('#startNowLabel');
+  const startGuestBtn = $('#startGuestBtn');
   const heroActionNote = $('#heroActionNote');
   const logoutBtn = $('#logoutBtn');
   const learningAccountOptions = $('#learningAccountOptions');
@@ -120,7 +122,7 @@
   let guideTrackedLabel = 'Toque aqui';
   let guideScrollParents = [];
   let guideResizeObserver = null;
-  let accessMode = 'guest';
+  let accessMode = 'pretest';
   let isGuestPretest = false;
   let pretestFinished = false;
   const guestCompletedLessons = new Set(); // Progresso de visita, sem dados pessoais.
@@ -564,7 +566,7 @@
   ];
 
   // A restrição não depende da seta/overlay, que é apenas orientação visual.
-  function pretestLocked() { return accessMode !== 'registered'; }
+  function pretestLocked() { return accessMode === 'pretest'; }
   function pretestAllowsView(name, started, finished) {
     if (!started) return name === 'home';
     if (finished) return name === 'success';
@@ -985,11 +987,10 @@
     const registered = accessMode === 'registered' || progressSaved;
     learningAccess?.classList.toggle('registered', registered);
     learningAccess?.classList.toggle('demo', !registered);
-    if (learningAccountOptions) learningAccountOptions.hidden = registered;
-    // O visitante só pode praticar o pré-teste de Pix.
+    if (learningAccountOptions) learningAccountOptions.hidden = accessMode !== 'guest';
     if (learningAccessText) learningAccessText.textContent = registered
       ? 'Escolha qualquer assunto ou atividade, na ordem que preferir.'
-      : 'Conclua o pré-teste e entre com seu celular para liberar as atividades.';
+      : 'Você está no Modo Convidado.';
     if (featuredAccessNote) featuredAccessNote.textContent = 'Escolha qualquer atividade do Pix';
     $$('[data-learning-topic]').forEach(card => {
       card.classList.remove('is-locked');
@@ -1125,10 +1126,13 @@
   }
 
   function enterPrototypeFocus({ boot = true } = {}) {
-    if (accessMode !== 'registered' && !progressSaved) return;
+    if (pretestLocked()) return;
     document.body.classList.add('prototype-focus');
     updatePrototypeViewportFit();
-    if (focusLogoutBtn) focusLogoutBtn.hidden = false;
+    if (focusLogoutBtn) {
+      focusLogoutBtn.hidden = false;
+      focusLogoutBtn.setAttribute('aria-label', accessMode === 'guest' ? 'Sair do Modo Convidado' : 'Sair da conta');
+    }
     if (focusExpandBtn) focusExpandBtn.hidden = isPhoneExpanded();
     window.scrollTo({ top: 0, behavior: 'auto' });
     if (boot && prototypeBoot) {
@@ -1209,8 +1213,7 @@
     progressSaved = true;
     accessMode = 'registered';
     updateReturningUI();
-    // Somente após cadastro/login bem-sucedido vinculamos a atividade gratuita.
-    attachGuestPretest(phone);
+    attachGuestProgress(phone);
     window.dispatchEvent(new CustomEvent('educa:account-change'));
   }
 
@@ -1238,42 +1241,72 @@
     }
   }
 
-  const pretestSyncing = new Set();
-  const pretestPending = new Set();
+  const guestProgressSyncing = new Set();
+  const guestProgressPending = new Map();
   const pendingPretestKey = phone => lessonsKey(phone) + ':pretest-pending';
-  function attachGuestPretest(phone) {
-    if (!phone || !guestCompletedLessons.has(lessonKey('pix', 0))) return;
-    selectLessonsOwner(phone);
-    completedLessons.add(lessonKey('pix', 0));
-    persistLessons();
-    const key = pendingPretestKey(phone);
-    pretestPending.add(key);
-    try { localStorage.setItem(key, '1'); } catch (_) {}
-    guestCompletedLessons.clear();
-    void flushPretestProgress(phone);
-  }
-  async function flushPretestProgress(phone) {
-    const digits = String(phone || '').replace(/\D/g, '');
-    if (!digits || digits !== String(getRememberedUser()?.phone || '').replace(/\D/g, '')) return;
-    const key = pendingPretestKey(digits);
-    let pending = pretestPending.has(key);
-    try { pending = pending || localStorage.getItem(key) === '1'; } catch (_) {}
-    if (!pending || pretestSyncing.has(key)) return;
-    pretestSyncing.add(key);
+  const pendingGuestProgressKey = phone => lessonsKey(phone) + ':guest-progress-pending';
+  function readGuestProgress(phone) {
+    const key = pendingGuestProgressKey(phone);
+    if (guestProgressPending.has(key)) return guestProgressPending.get(key);
+    const pending = new Set();
     try {
-      if (await syncProgressEvent(learningTopics.pix.lessons[0][2], 'complete')) {
-        pretestPending.delete(key);
-        try { localStorage.removeItem(key); } catch (_) {}
-      }
-    } finally { pretestSyncing.delete(key); }
+      const codes = JSON.parse(localStorage.getItem(key) || '[]');
+      if (Array.isArray(codes)) codes.forEach(code => pending.add(code));
+      if (localStorage.getItem(pendingPretestKey(phone)) === '1') pending.add(learningTopics.pix.lessons[0][2]);
+    } catch (_) {}
+    if (pending.size) guestProgressPending.set(key, pending);
+    return pending;
   }
-  window.addEventListener('online', () => { void flushPretestProgress(getRememberedUser()?.phone); });
+  function persistGuestProgress(phone, pending) {
+    const key = pendingGuestProgressKey(phone);
+    if (pending.size) guestProgressPending.set(key, pending);
+    else guestProgressPending.delete(key);
+    try {
+      if (pending.size) localStorage.setItem(key, JSON.stringify([...pending]));
+      else localStorage.removeItem(key);
+      localStorage.removeItem(pendingPretestKey(phone));
+    } catch (_) {}
+  }
+  function attachGuestProgress(phone) {
+    const digits = String(phone || '').replace(/\D/g, '');
+    if (!digits || !guestCompletedLessons.size) return;
+    selectLessonsOwner(digits);
+    const pending = readGuestProgress(digits);
+    for (const key of guestCompletedLessons) {
+      const [topicId, index] = key.split(':');
+      const activityCode = learningTopics[topicId]?.lessons?.[index]?.[2];
+      if (!activityCode) continue;
+      completedLessons.add(key);
+      pending.add(activityCode);
+    }
+    persistLessons();
+    persistGuestProgress(digits, pending);
+    guestCompletedLessons.clear();
+    void flushGuestProgress(digits);
+  }
+  async function flushGuestProgress(phone) {
+    const digits = String(phone || '').replace(/\D/g, '');
+    if (!digits || guestProgressSyncing.has(digits)) return;
+    const pending = readGuestProgress(digits);
+    if (!pending.size) return;
+    guestProgressSyncing.add(digits);
+    try {
+      for (const code of pending) {
+        if (digits !== String(getRememberedUser()?.phone || '').replace(/\D/g, '')) break;
+        if (await syncProgressEvent(code, 'complete')) {
+          pending.delete(code);
+          persistGuestProgress(digits, pending);
+        }
+      }
+    } finally { guestProgressSyncing.delete(digits); }
+  }
+  window.addEventListener('online', () => { void flushGuestProgress(getRememberedUser()?.phone); });
 
   async function loadServerProgress(phone) {
     const digits = String(phone || '').replace(/\D/g, '');
     if (digits.length < 10) return;
     selectLessonsOwner(digits);
-    void flushPretestProgress(digits);
+    void flushGuestProgress(digits);
     try {
       const response = await fetch(`/api/progresso?phone=${encodeURIComponent(digits)}`);
       if (!response.ok) return;
@@ -1295,7 +1328,7 @@
     } catch (_) {}
     participantName = '';
     progressSaved = false;
-    accessMode = 'guest';
+    accessMode = 'pretest';
     updateReturningUI();
     window.dispatchEvent(new CustomEvent('educa:account-change'));
   }
@@ -1314,13 +1347,15 @@
       if (startNowLabel) startNowLabel.textContent = 'Continuar meu treino';
       if (heroActionNote) heroActionNote.textContent = 'Seu progresso está salvo neste aparelho';
       if (logoutBtn) logoutBtn.hidden = false;
+      if (startGuestBtn) startGuestBtn.hidden = true;
     } else {
       progressSaved = false;
-      if (accessMode !== 'demo') accessMode = 'guest';
+      if (accessMode !== 'guest') accessMode = 'pretest';
       if (headerTrust) headerTrust.textContent = 'Pré-teste gratuito';
-      if (startNowLabel) startNowLabel.textContent = 'Começar meu treino';
+      if (startNowLabel) startNowLabel.textContent = 'Entrar e salvar progresso';
       if (heroActionNote) heroActionNote.textContent = 'Pré-teste gratuito';
       if (logoutBtn) logoutBtn.hidden = true;
+      if (startGuestBtn) startGuestBtn.hidden = false;
     }
     updateLearningAccessUI();
   }
@@ -1393,7 +1428,8 @@
     // V111.51: mesma entrada simples para usuários novos e antigos.
     // Apenas telefone e um botão. A identificação da conta é automática.
     if (startModalTitle) startModalTitle.textContent = 'Digite seu celular';
-    if (startModalIntro) startModalIntro.textContent = 'Para começar ou continuar seu treino.';
+    if (startModalIntro) startModalIntro.textContent = 'Entre com seu celular para salvar e retomar o treino.';
+    if (startModalGuestBtn) startModalGuestBtn.hidden = !fromPretest;
     const kicker = $('#startModalKicker');
     if (kicker) kicker.textContent = 'ENTRAR NO EDUCA+';
     if (quickSaveBtn) quickSaveBtn.textContent = 'Continuar';
@@ -1576,7 +1612,7 @@
     currentLearningTopic = topicId;
     currentLessonIndex = Math.max(0, Math.min(lessonIndex, topic.lessons.length - 1));
     currentTopicAction = topic.lessons[currentLessonIndex][2];
-    syncProgressEvent(currentTopicAction, 'attempt');
+    if (accessMode === 'registered') syncProgressEvent(currentTopicAction, 'attempt');
     openTopicAction(currentTopicAction);
   }
 
@@ -1598,7 +1634,7 @@
   }
 
   function returnToLandingPretest() {
-    if (accessMode === 'registered') return openLearningHub();
+    if (!pretestLocked()) return openLearningHub();
     if (trainingStarted && !pretestFinished) return blockPretestNavigation();
     pretestFinished = false;
     isGuestPretest = false;
@@ -1607,7 +1643,7 @@
     if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
     trainingStarted = false;
     progressSaved = false;
-    accessMode = 'guest';
+    accessMode = 'pretest';
     currentLearningTopic = '';
     currentLessonIndex = 0;
     currentTopicAction = '';
@@ -1647,10 +1683,10 @@
     if (successKicker) successKicker.textContent = demoFinished ? 'PRÉ-TESTE CONCLUÍDO' : 'ATIVIDADE CONCLUÍDA';
     if (successTitle) successTitle.textContent = 'Muito bem!';
     if (successText) successText.textContent = demoFinished
-      ? 'Você concluiu a experiência gratuita de Pix! Crie sua conta para começar a aprender outros assuntos.'
+      ? 'Você concluiu o pré-teste de Pix! Agora você pode entrar para salvar seu progresso ou treinar como convidado.'
       : `Você concluiu a atividade “${topic.lessons[currentLessonIndex][0]}” de ${topic.title}.`;
     if (successLearned) successLearned.textContent = learnedText || 'Continue no seu ritmo.';
-    if (nextLessonBtn) nextLessonBtn.textContent = demoFinished ? 'Criar minha conta' : `Ver atividades de ${topic.title}`;
+    if (nextLessonBtn) nextLessonBtn.textContent = demoFinished ? 'Entrar para salvar' : `Ver atividades de ${topic.title}`;
     if (backSubjectsBtn) {
       backSubjectsBtn.hidden = false;
       backSubjectsBtn.textContent = demoFinished ? 'Voltar ao início' : 'Escolher outro assunto';
@@ -1659,7 +1695,7 @@
     if (miniCoachKicker) miniCoachKicker.textContent = demoFinished ? 'PRÉ-TESTE CONCLUÍDO' : topic.title.toUpperCase();
     if (miniCoachTitle) miniCoachTitle.textContent = 'Muito bem!';
     if (miniCoachText) miniCoachText.textContent = demoFinished
-      ? 'Você terminou o pré-teste. Crie sua conta para começar o treinamento.'
+      ? 'Você terminou o pré-teste. Escolha como continuar seu treino.'
       : (isLast ? 'Você concluiu este assunto.' : 'Quando quiser, continue para a próxima atividade.');
     // Só depois da atividade gratuita mostramos o antigo pop-up de nome e celular.
     if (demoFinished) window.setTimeout(() => {
@@ -1791,7 +1827,7 @@
       openAutomaticPrototype();
       focus = true;
     }
-    if (focus && accessMode === 'registered') enterPrototypeFocus({ boot });
+    if (focus) enterPrototypeFocus({ boot });
     else phoneStage?.scrollIntoView({ behavior: 'smooth', block: 'center' });
 
     if (firstActivity) {
@@ -1800,7 +1836,7 @@
       announce(firstName ? `${firstName}, vamos começar pelo banco e praticar Pix com segurança.` : 'Vamos começar pelo banco e praticar Pix com segurança.', true);
     } else {
       openLearningHub();
-      if (focus && accessMode === 'registered') {
+      if (focus) {
         const resetLearningScroll = () => {
           const surface = $('#learningView .learning-surface');
           if (surface) surface.scrollTop = 0;
@@ -1906,7 +1942,8 @@
   }
 
   function performLogout() {
-    const ok = window.confirm('Deseja sair deste aparelho?');
+    const guest = accessMode === 'guest';
+    const ok = window.confirm(guest ? 'Sair do Modo Convidado e voltar ao início?' : 'Deseja sair deste aparelho?');
     if (!ok) return;
 
     // A saída encerra também o modo tela cheia do protótipo.
@@ -1937,7 +1974,7 @@
     closeStartModal();
     closeReturnModal();
     closeInfoModal();
-    announce('Você saiu deste aparelho. Faça o pré-teste pelo Banco.', true);
+    announce(guest ? 'Você saiu do Modo Convidado.' : 'Você saiu deste aparelho. Faça o pré-teste pelo Banco.', true);
     window.scrollTo({ top: 0, behavior: 'auto' });
 
     // Retorna exatamente à tela inicial: sombreado, Banco destacado,
@@ -1946,6 +1983,16 @@
   }
   logoutBtn?.addEventListener('click', performLogout);
   focusLogoutBtn?.addEventListener('click', performLogout);
+  function startGuestTraining() {
+    if (accessMode !== 'pretest' || quickSaveBtn?.disabled || requestingReturnCode || confirmingReturnCode) return;
+    closeStartModal();
+    accessMode = 'guest';
+    pretestFinished = false;
+    startTraining({ focus: true });
+    learningGreeting?.focus({ preventScroll: true });
+  }
+  startGuestBtn?.addEventListener('click', startGuestTraining);
+  startModalGuestBtn?.addEventListener('click', startGuestTraining);
   $('#startNowBtn')?.addEventListener('click', () => {
     const user = getRememberedUser();
     if (user?.name && user?.phone) {
@@ -2374,7 +2421,7 @@
         clearLandingPretest();
         isGuestPretest = !remembered?.phone;
         pretestFinished = false;
-        if (!remembered?.name || !remembered?.phone) accessMode = 'guest';
+        if (!remembered?.name || !remembered?.phone) accessMode = 'pretest';
         trainingStarted = true;
         clearGuide();
         currentLearningTopic = 'pix';
@@ -3218,7 +3265,7 @@
   });
 
   updateReturningUI();
-  void flushPretestProgress(getRememberedUser()?.phone);
+  void flushGuestProgress(getRememberedUser()?.phone);
   updateClock();
   syncAndroidStatus();
   window.setInterval(syncAndroidStatus, 60000);
@@ -3233,7 +3280,7 @@
   applyLandingPretest();
   if (autoPrototypeWeb && mobileOrTablet) {
     const user = getRememberedUser();
-    // Conta válida retorna ao treino; convidado permanece no pré-teste bloqueado.
+    // Conta válida retorna ao treino. Quem chega sem conta escolhe como entrar.
     if (user?.phone && /^[a-f0-9]{64}$/.test(user.levelToken || '')) {
       void loadServerProgress(user.phone);
       startTraining({focus:true,boot:false});
