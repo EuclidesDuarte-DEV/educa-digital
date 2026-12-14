@@ -2,7 +2,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
-import { readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import worker from '../src/worker.js';
 import { createWhatsappService } from '../src/services/whatsappService.js';
 import {
@@ -14,6 +16,7 @@ import {
   verifyWhatsappOtp
 } from '../src/services/otpAuthService.js';
 import { createGatewayServer } from '../services/whatsappService/server.js';
+import { ensureWhatsappEnv } from '../scripts/setup-whatsapp-otp.mjs';
 
 const SCHEMA_SQL = readFileSync(new URL('../banco/schema.sql', import.meta.url), 'utf8');
 
@@ -654,4 +657,50 @@ test('configuração de segurança e schema preservam codigos_acesso e tela de l
 
   // Garante que a biblioteca criptográfica nativa está disponível para os códigos de 6 dígitos
   assert.equal(typeof crypto.randomInt, 'function');
+});
+
+test('ensureWhatsappEnv gera e sincroniza .env e .dev.vars preservando senhas customizadas', async () => {
+  const tempRoot = mkdtempSync(join(tmpdir(), 'educa-wa-setup-'));
+  try {
+    const first = await ensureWhatsappEnv({
+      rootDir: tempRoot,
+      interactive: false,
+      logger: { log() {} }
+    });
+    assert.equal(first.changed, true);
+    assert.equal(first.generatedAdminToken, true);
+    assert.match(first.values.WHATSAPP_GATEWAY_TOKEN, /^[a-f0-9]{48}$/);
+    assert.match(first.values.OTP_HASH_PEPPER, /^[a-f0-9]{48}$/);
+    assert.match(first.values.WHATSAPP_ADMIN_TOKEN, /^educa-[a-f0-9]{12}$/);
+
+    const envText = readFileSync(join(tempRoot, '.env'), 'utf8');
+    const devVarsText = readFileSync(join(tempRoot, '.dev.vars'), 'utf8');
+    assert.equal(envText, devVarsText);
+
+    // Segunda execução mantém os mesmos tokens sem sobrescrever
+    const second = await ensureWhatsappEnv({
+      rootDir: tempRoot,
+      interactive: false,
+      logger: { log() {} }
+    });
+    assert.equal(second.changed, false);
+    assert.equal(second.values.WHATSAPP_ADMIN_TOKEN, first.values.WHATSAPP_ADMIN_TOKEN);
+
+    // Se havia placeholder no .env, substitui automaticamente
+    writeFileSync(
+      join(tempRoot, '.env'),
+      'WHATSAPP_ADMIN_TOKEN=troque-por-uma-senha-admin-forte\nWHATSAPP_GATEWAY_TOKEN=custom-gw-123\n',
+      'utf8'
+    );
+    const customPrompt = await ensureWhatsappEnv({
+      rootDir: tempRoot,
+      interactive: true,
+      promptAdminToken: async () => 'minha-senha-admin',
+      logger: { log() {} }
+    });
+    assert.equal(customPrompt.values.WHATSAPP_ADMIN_TOKEN, 'minha-senha-admin');
+    assert.equal(customPrompt.values.WHATSAPP_GATEWAY_TOKEN, 'custom-gw-123');
+  } finally {
+    rmSync(tempRoot, { recursive: true, force: true });
+  }
 });
