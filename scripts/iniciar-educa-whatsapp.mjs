@@ -1,6 +1,7 @@
 import { spawn, spawnSync } from 'node:child_process';
+import { existsSync } from 'node:fs';
 import net from 'node:net';
-import { dirname, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ensureWhatsappEnv } from './setup-whatsapp-otp.mjs';
 
@@ -8,6 +9,7 @@ const ROOT_DIR = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const IS_WINDOWS = process.platform === 'win32';
 const NPM_BIN = IS_WINDOWS ? 'npm.cmd' : 'npm';
 const NPX_BIN = IS_WINDOWS ? 'npx.cmd' : 'npx';
+const WRANGLER_JS = join(ROOT_DIR, 'node_modules', 'wrangler', 'bin', 'wrangler.js');
 const NO_BROWSER = process.argv.includes('--no-browser');
 
 const children = [];
@@ -51,11 +53,11 @@ function pipePrefixed(stream, prefix, target) {
   });
 }
 
-function startService(label, bin, args, extraEnv = {}) {
+function startService(label, bin, args, { useShell = false, extraEnv = {} } = {}) {
   const child = spawn(bin, args, {
     cwd: ROOT_DIR,
     env: { ...process.env, ...extraEnv },
-    shell: IS_WINDOWS,
+    shell: useShell,
     stdio: ['ignore', 'pipe', 'pipe']
   });
   children.push(child);
@@ -120,11 +122,16 @@ async function main() {
   const webPort = 8787;
 
   console.log('[DB] Preparando banco D1 local...');
-  const dbInit = spawnSync(NPM_BIN, ['run', 'db:init:local'], {
-    cwd: ROOT_DIR,
-    stdio: 'inherit',
-    shell: IS_WINDOWS
-  });
+  const dbInit = existsSync(WRANGLER_JS)
+    ? spawnSync(process.execPath, [WRANGLER_JS, 'd1', 'execute', 'educa-digital', '--local', '--file=./banco/schema.sql'], {
+        cwd: ROOT_DIR,
+        stdio: 'inherit'
+      })
+    : spawnSync(NPM_BIN, ['run', 'db:init:local'], {
+        cwd: ROOT_DIR,
+        stdio: 'inherit',
+        shell: IS_WINDOWS
+      });
   if (dbInit.status !== 0) {
     console.error('[DB] Falha ao inicializar D1 local.');
     process.exit(dbInit.status || 1);
@@ -132,7 +139,11 @@ async function main() {
 
   console.log('[INICIO] Subindo serviço Baileys e servidor local Wrangler (--local)...');
   startService('WHATSAPP', process.execPath, ['services/whatsappService/server.js']);
-  startService('WEB', NPX_BIN, ['wrangler', 'dev', '--local', '--port', String(webPort)]);
+  if (existsSync(WRANGLER_JS)) {
+    startService('WEB', process.execPath, [WRANGLER_JS, 'dev', '--local', '--port', String(webPort)]);
+  } else {
+    startService('WEB', NPX_BIN, ['wrangler', 'dev', '--local', '--port', String(webPort)], { useShell: IS_WINDOWS });
+  }
 
   const [waUp, webUp] = await Promise.all([
     waitForPort(gatewayPort, 20000),
