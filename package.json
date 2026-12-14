@@ -2,7 +2,11 @@
   "name": "educa-digital-cloudflare",
   "private": true,
   "dependencies": {
-    "@cloudflare/containers": "^0.3.7"
+    "@cloudflare/containers": "^0.3.7",
+    "@hapi/boom": "^10.0.1",
+    "@whiskeysockets/baileys": "^7.2.1",
+    "pino": "^10.4.0",
+    "qrcode": "^1.5.4"
   },
   "type": "module",
   "scripts": {
@@ -13,7 +17,8 @@
     "db:check:local": "wrangler d1 execute educa-digital --local --command=\"SELECT name FROM sqlite_master WHERE type='table' AND name='usuarios';\"",
     "predev": "npm run db:init:local",
     "dev:lia": "node scripts/iniciar-local-com-lia.mjs",
-    "check:lia": "node scripts/iniciar-local-com-lia.mjs --verificar"
+    "check:lia": "node scripts/iniciar-local-com-lia.mjs --verificar",
+    "whatsapp": "node services/whatsappService/server.js"
   },
   "devDependencies": {
     "wrangler": "^4.136.0"

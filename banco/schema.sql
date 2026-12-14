@@ -57,6 +57,20 @@ CREATE TABLE IF NOT EXISTS codigos_acesso (
     criado_em TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
+CREATE TABLE IF NOT EXISTS otp_codes (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    phone TEXT NOT NULL,
+    code_hash TEXT NOT NULL,
+    expires_at INTEGER NOT NULL,
+    attempts INTEGER NOT NULL DEFAULT 0,
+    used INTEGER NOT NULL DEFAULT 0 CHECK (used IN (0, 1)),
+    request_ip TEXT,
+    created_at INTEGER NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_otp_codes_phone_created ON otp_codes(phone, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_otp_codes_ip_created ON otp_codes(request_ip, created_at DESC);
+
 CREATE TABLE IF NOT EXISTS perfil_acessibilidade (
     usuario_id INTEGER PRIMARY KEY REFERENCES usuarios(id) ON DELETE CASCADE,
     tamanho_fonte TEXT NOT NULL DEFAULT 'grande',
