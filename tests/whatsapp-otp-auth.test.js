@@ -704,3 +704,17 @@ test('ensureWhatsappEnv gera e sincroniza .env e .dev.vars preservando senhas cu
     rmSync(tempRoot, { recursive: true, force: true });
   }
 });
+
+test('interface de login está conectada aos endpoints /auth/whatsapp/* com reenvio de 60s', () => {
+  const html = readFileSync(new URL('../public/html/index.html', import.meta.url), 'utf8');
+  const trainingJs = readFileSync(new URL('../public/static/js/training.js', import.meta.url), 'utf8');
+
+  assert.match(html, /id="quickPhone"/);
+  assert.match(html, /id="returnCode"/);
+  assert.match(html, /id="otpTargetPhone"/);
+  assert.match(html, /id="resendCodeBtn"/);
+  assert.match(html, /id="changePhoneBtn"/);
+  assert.match(trainingJs, /\/auth\/whatsapp\/request-code/);
+  assert.match(trainingJs, /\/auth\/whatsapp\/verify-code/);
+  assert.match(trainingJs, /Reenviar código em \$\{remaining\}s/);
+});
