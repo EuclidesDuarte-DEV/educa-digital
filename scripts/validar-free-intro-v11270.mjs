@@ -17,12 +17,13 @@ for(const engine of [chromium,webkit].filter(engine=>!process.env.EDUCA_BROWSER|
    try{
     const phone='65900000001',token='a'.repeat(64);
     let confirmations=0;
-    await page.route('**/api/**',async route=>{
+    await page.route('**/{api,auth}/**',async route=>{
      const path=new URL(route.request().url()).pathname;
-     if(path==='/api/login/confirmar'){confirmations++;assert.equal(route.request().postDataJSON().code,'012345');await new Promise(resolve=>setTimeout(resolve,300));}
+     if(path==='/api/login/confirmar'||path==='/auth/whatsapp/verify-code'){confirmations++;assert.equal(route.request().postDataJSON().code,'012345');await new Promise(resolve=>setTimeout(resolve,300));}
      const data=path==='/api/conta'?{needs_login:true,message:'Conta existente'}:
        path==='/api/login/codigo'?{demo_code:'012345'}:
-       path==='/api/login/confirmar'?{name:'Participante',phone,level_token:token}:
+       path==='/auth/whatsapp/request-code'?{ok:true,phone:'55'+phone,resend_cooldown_seconds:60}:
+       (path==='/api/login/confirmar'||path==='/auth/whatsapp/verify-code')?{ok:true,name:'Participante',phone,level_token:token}:
        {ok:true,progress:[],activities:[],level:1};
      await route.fulfill({status:path==='/api/conta'?409:200,contentType:'application/json',body:JSON.stringify(data)});
     });
