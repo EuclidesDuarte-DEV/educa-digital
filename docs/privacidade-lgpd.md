@@ -1,8 +1,10 @@
 # Atendimento LGPD — Educa+ Digital (protótipo)
 
-A página /privacidade.html e POST /api/privacidade/solicitacoes registram pedidos no D1. A tabela privacy_requests é criada de forma idempotente quando há uma solicitação. Não há endpoint público de leitura da fila nem exclusão automática pelo próprio titular, pois o login atual exibe o código no navegador e NÃO comprova posse do telefone.
+A página /privacidade.html e POST /api/privacidade/solicitacoes registram pedidos no D1. A tabela privacy_requests é criada de forma idempotente quando há uma solicitação. Não há endpoint público de leitura da fila. A exclusão pelo titular está disponível para novos cadastros Web com credencial privada aleatória de 128 bits entregue no cadastro. O servidor guarda somente o hash da credencial; a API exige telefone, código e ambas as confirmações. A credencial nunca é reemitida pelo login demonstrativo, que NÃO comprova posse do telefone. Contas antigas ou sem a credencial precisam de recuperação com verificação independente de identidade.
 
 ## Operação e exclusão
+
+O titular escolhe Excluir minha conta agora em /privacidade.html, informa a credencial privada e confirma duas vezes. POST /api/privacidade/excluir executa a exclusão em batch D1, condicionada ao telefone e hash da credencial. A rota administrativa é apenas alternativa para recuperação; não é necessária quando o titular tem a credencial. Verificar as cascatas e retenção antes do uso com dados reais.
 1. Designar controlador/responsável, canal de privacidade e prazo de retenção/resposta antes de liberar a coleta para público real. Definir bases legais e eventuais transferências internacionais, retenção de backups e logs, e procedimentos de identidade e resposta.
 2. Equipe autorizada consulta a fila no D1 correto (educa-digital, nunca lia-ai; use preview para testes). Proteja o acesso ao painel e não exporte telefones para logs ou planilhas públicas. Pedidos não comprovam identidade; verifique a identidade do titular por meio independente e apropriado, não pelo código demonstrativo, e confirme a intenção e eventual retenção legal.
 3. Antes da exclusão, confira no banco o esquema efetivo e as relações: usuarios, codigos_acesso, perfil_acessibilidade, progresso, modo_livre_sessions, modo_livre_xp e modo_livre_xp_events. O esquema versionado declara ON DELETE CASCADE para essas tabelas; confirme também outras tabelas, backups, logs e serviços envolvidos. Não apague conhecimento agregado verdadeiramente anônimo.
@@ -12,6 +14,6 @@ A página /privacidade.html e POST /api/privacidade/solicitacoes registram pedid
 
 ## Antes de produção
 - Validar fila em D1 preview e proteção antiabuso (limites por origem/IP, sem registro desnecessário de IP). A restrição UNIQUE evita duplicatas de um mesmo direito por telefone, mas não impede abuso com números diferentes.
-- Corrigir autenticação e autorização das APIs existentes: progresso e acessibilidade recebem telefone diretamente; não usar dados reais até proteger esses endpoints. Adotar autenticação real, sessões verificadas, exclusão autenticada pelo titular e testes de isolamento entre contas. A rota administrativa é uma alternativa para atendimento verificado, não substitui autenticação real.
+- Corrigir autenticação e autorização das APIs existentes: progresso e acessibilidade recebem telefone diretamente; não usar dados reais até proteger esses endpoints. Adotar autenticação real, sessões verificadas, recuperação segura de contas anteriores e testes de isolamento entre contas. A rota administrativa é uma alternativa para atendimento verificado, não substitui autenticação real.
 - Confirmar política e canal com a equipe responsável. O aviso implementado é preliminar, não certificação de conformidade.
 - Testar cadastro, convidado, solicitação, exclusão com conta fictícia, dados locais e backup. Não realizar exclusão real de usuários durante QA.
