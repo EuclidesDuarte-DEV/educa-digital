@@ -64,7 +64,7 @@
 <link rel="stylesheet" href="/static/css/sms-responsive-v11234.css?v=11234">
 <link rel="stylesheet" href="/static/css/gov-level-responsive-v11235.css?v=11235">
 <link rel="stylesheet" href="/static/css/learning-cards-v11236.css?v=11244&spacing=11268">
-<link rel="stylesheet" href="/static/css/home-responsive-v11238.css?v=11244&expand=11275&a11y=11284&guest=11294&stablephone=11304">
+<link rel="stylesheet" href="/static/css/home-responsive-v11238.css?v=11244&expand=11275&a11y=11284&guest=11294&stablephone=11304&loginany=11305">
 <link rel="stylesheet" href="/static/css/home-fullscreen-parity-v11253.css?v=11253&a11y=11284">
 <link rel="stylesheet" href="/static/css/security-path-polish-v11252.css?v=11252&header=11258&all=11259&parity=11288&cardfit=11290">
   <link id="seniorPreviewStyles" rel="stylesheet" href="/static/channels/web/senior-preview-v11279/styles.css?v=112802&design=11282">
@@ -218,6 +218,7 @@
           <span id="pretestStepHint">Abra o Banco para começar.</span>
         </div>
         <div class="phone-tools">
+          <button class="pretest-quick-login" id="pretestQuickLoginBtn" type="button">Entrar</button>
           <button class="phone-fullscreen-launch" id="fullscreenBtn" type="button" aria-label="Abrir celular em tela cheia" title="Tela cheia">
             <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><path d="M8 4H4V8" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M16 4H20V8" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M8 20H4V16" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M16 20H20V16" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
             <span>Tela cheia</span>
@@ -1374,6 +1375,7 @@
             </div>
           </div>
           <button class="exit-fullscreen" id="exitFullscreen" type="button" hidden>Sair da tela cheia</button>
+          <button class="pretest-quick-login" id="pretestFullscreenLoginBtn" type="button">Entrar</button>
         </section>
       </div>
     </section>
@@ -1488,7 +1490,7 @@
   <script src="/static/js/accessibility.js?v=11148&neural=11261&guide=11262"></script>
   <script src="/static/js/accessibility-external.js?v=11150&nativeheader=11231"></script>
   <script src="/static/js/android-bridge.js"></script>
-  <script src="/static/js/training.js?v=11155&layout=11172&guide=11241&voice=11262&account=11263&pretest=11267&mobilefull=11277&fullscreen=11283&keyboard=11289&guest=11294&privacy=20261215&selfdelete=11298"></script>
+  <script src="/static/js/training.js?v=11155&layout=11172&guide=11241&voice=11262&account=11263&pretest=11267&mobilefull=11277&fullscreen=11283&keyboard=11289&guest=11294&privacy=20261215&selfdelete=11298&loginany=11305"></script>
   <script src="/static/js/onboarding.js?v=11149&guest=11293"></script>
   <script src="/static/js/free-mode.js?v=11189&patch=11189&warm=11195&neural=11196&examples=11197&naturalvoice=11202&summaryscroll=11208&score=11210&familyphoto=11212&flow=11214&cleanchat=11229&guard=11251&arrivals=11257&callvoice=11261&contacts=11263&pretest=11267&chat=11269&intro=11278&story=11281&design=11282&facts=1"></script>
 <script src="/static/js/web-contact-profile-v11214.js?v=11214&contacts=11263&visibility=1"></script>
@@ -1511,7 +1513,7 @@
       });
     }
   </script>
-  <script src="/static/js/mobile-app-v11158.js?v=11158"></script>
+  <script src="/static/js/mobile-app-v11158.js?v=11158&loginany=11305"></script>
   <script src="/static/js/android-system.js?v=104&pretest=11267" defer></script>
   <script src="/static/channels/web/senior-preview-v11279/toggle.js?v=112802&story=11281" defer></script>
 </body>

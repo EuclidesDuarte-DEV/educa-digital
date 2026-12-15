@@ -17,9 +17,9 @@
     ['body > main', {width:'100vw',height:'100dvh',margin:'0',padding:'0',overflow:'hidden'}],
     ['.hero-experience', {position:'fixed',inset:'0',top:'0',left:'0',width:'100vw',height:'100dvh',margin:'0',padding:'0',display:'block',overflow:'hidden'}],
     ['.phone-preview-wrap', {position:'fixed',inset:'0',top:'0',left:'0',width:'100vw',height:'100dvh',margin:'0',padding:'0',display:'block',overflow:'hidden'}],
-    ['#phoneStage', {position:'fixed',inset:'0',top:'0',left:'0',width:'100vw',height:'100dvh',minHeight:'0',margin:'0',padding:'0',display:'block',overflow:'hidden',transform:'none'}],
-    ['#phoneHardware', {position:'relative',inset:'auto',top:'auto',left:'auto',width:'100vw',minWidth:'0',maxWidth:'none',height:'100dvh',minHeight:'0',maxHeight:'none',aspectRatio:'auto',border:'0',borderRadius:'0',margin:'0',padding:'0',boxShadow:'none',transform:'none'}],
-    ['#phoneScreen', {position:'relative',inset:'auto',top:'auto',left:'auto',width:'100vw',minWidth:'0',maxWidth:'none',height:'100dvh',minHeight:'0',maxHeight:'none',aspectRatio:'auto',border:'0',borderRadius:'0',margin:'0',padding:'0',boxShadow:'none',transform:'none',overflow:'hidden'}],
+    ['#phoneStage', {position:'fixed',inset:'0',top:'var(--educa-pretest-entry-height, 0px)',left:'0',width:'100vw',height:'calc(100dvh - var(--educa-pretest-entry-height, 0px))',minHeight:'0',margin:'0',padding:'0',display:'block',overflow:'hidden',transform:'none'}],
+    ['#phoneHardware', {position:'relative',inset:'auto',top:'auto',left:'auto',width:'100vw',minWidth:'0',maxWidth:'none',height:'calc(100dvh - var(--educa-pretest-entry-height, 0px))',minHeight:'0',maxHeight:'none',aspectRatio:'auto',border:'0',borderRadius:'0',margin:'0',padding:'0',boxShadow:'none',transform:'none'}],
+    ['#phoneScreen', {position:'relative',inset:'auto',top:'auto',left:'auto',width:'100vw',minWidth:'0',maxWidth:'none',height:'calc(100dvh - var(--educa-pretest-entry-height, 0px))',minHeight:'0',maxHeight:'none',aspectRatio:'auto',border:'0',borderRadius:'0',margin:'0',padding:'0',boxShadow:'none',transform:'none',overflow:'hidden'}],
   ];
   function enforce(){
     scheduled=false;

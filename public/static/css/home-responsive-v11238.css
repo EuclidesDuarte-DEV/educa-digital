@@ -417,3 +417,44 @@ html[data-educa-platform="web"]:not(.educa-fullscreen-active) body.home-training
 }
 
 #phoneScreen .android-view #playProtectBtn{min-width:44px!important;min-height:44px!important;flex-shrink:0!important;}
+
+/* V113.05 — entrada acessível junto ao aparelho em telas estreitas.
+   A página ampla conserva a ação principal no painel à esquerda.
+   A entrada não faz parte da tela bancária nem muda a geometria da moldura. */
+.pretest-quick-login { display:none!important; }
+@media(max-width:900px){
+ html:not(.educa-fullscreen-active):not(.educa-mobile-app) body.pretest-in-progress:not(.prototype-focus) #pretestQuickLoginBtn{
+  display:inline-flex!important;align-items:center;justify-content:center;
+  min-height:44px;padding:8px 16px;border:1px solid #2766be;border-radius:12px;
+  background:#fff;color:#154884;font:800 calc(14px * var(--ed-font-factor,1))/1.2 Inter,system-ui,sans-serif;
+  cursor:pointer;
+ }
+}
+@media(max-width:600px){
+ html.educa-fullscreen-active body.pretest-entry-available:not(.prototype-focus) #pretestFullscreenLoginBtn{
+  display:inline-flex!important;position:fixed;align-items:center;justify-content:center;
+  top:calc(7px + env(safe-area-inset-top,0px));left:calc(12px + env(safe-area-inset-left,0px));
+  min-height:44px;max-width:calc(100vw - 218px);padding:8px 12px;border:1px solid #2766be;border-radius:12px;
+  background:#fff;color:#154884;font:800 13px/1.15 Inter,system-ui,sans-serif;
+  z-index:2147483002;cursor:pointer;
+ }
+ html.educa-mobile-web-parity.educa-fullscreen-active body.pretest-entry-available:not(.prototype-focus) #pretestFullscreenLoginBtn{
+  top:var(--mobile-menu-top);min-height:48px;
+ }
+}
+.pretest-quick-login:focus-visible{outline:3px solid #e8a52a;outline-offset:2px;}
+body:has(#startModal:not([hidden]),#returnModal:not([hidden]),#infoModal:not([hidden])) #pretestFullscreenLoginBtn,
+body:has(#startModal:not([hidden]),#returnModal:not([hidden])) #exitFullscreen{visibility:hidden!important;pointer-events:none!important;}
+
+/* App/PWA legado não mostra o painel da landing. Reserve uma faixa de
+   entrada só durante o pré-teste, sem cobrir horário, bateria ou ações. */
+html.educa-mobile-app:not(.educa-mobile-web-parity) body.pretest-entry-available:not(.prototype-focus){
+ --educa-pretest-entry-height:calc(56px + env(safe-area-inset-top,0px));
+}
+html.educa-mobile-app:not(.educa-mobile-web-parity) body.pretest-entry-available:not(.prototype-focus) #pretestFullscreenLoginBtn{
+ display:inline-flex!important;position:fixed;align-items:center;justify-content:center;
+ top:calc(6px + env(safe-area-inset-top,0px));left:calc(12px + env(safe-area-inset-left,0px));
+ min-height:44px;padding:8px 18px;border:1px solid #2766be;border-radius:12px;
+ background:#fff;color:#154884;font:800 14px/1.2 Inter,system-ui,sans-serif;
+ z-index:2147483002;cursor:pointer;
+}
