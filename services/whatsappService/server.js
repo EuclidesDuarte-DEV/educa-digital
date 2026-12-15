@@ -63,12 +63,23 @@ function extractAdminToken(req) {
 }
 
 export function createGatewayServer({ manager, gatewayToken, adminToken, logger = console } = {}) {
-  return http.createServer(async (req, res) => {
+  let minute=0, sends=0;
+  return http.createServer({requestTimeout:15000,headersTimeout:10000}, async (req, res) => {
+    try {
     const url = new URL(req.url || '/', 'http://127.0.0.1');
     const path = url.pathname;
     const method = (req.method || 'GET').toUpperCase();
 
-    try {
+      if (method==='POST') {
+        const now=Math.floor(Date.now()/60000);
+        if (now!==minute) { minute=now; sends=0; }
+        if (++sends>60) return sendJson(res,429,{ok:false,message:'Limite de solicitações.'});
+      }
+      if (method==='POST' && (path==='/internal/reconnect'||path==='/admin/whatsapp-connect/reconnect')) {
+        const authorized=path.startsWith('/internal/') ? timingSafeEqualText(extractBearer(req),gatewayToken) : timingSafeEqualText(extractAdminToken(req),adminToken);
+        if(!authorized)return sendJson(res,401,{ok:false});
+        return sendJson(res,200,{ok:true,...await manager.reconnect()});
+      }
       if (method === 'GET' && path === '/admin/whatsapp-connect') {
         return sendHtml(res, 200, renderWhatsappConnectPage({ basePath: '/admin/whatsapp-connect' }));
       }
@@ -141,11 +152,11 @@ export function createGatewayServer({ manager, gatewayToken, adminToken, logger 
 
         if (method === 'POST' && path === '/internal/send') {
           const body = await readJsonBody(req);
-          if (!body.phone || !body.message) {
+          if (!/^55\d{10,11}$/.test(body.phone) || typeof body.message!=='string' || !body.message || body.message.length>400) {
             return sendJson(res, 400, { ok: false, message: 'Campos phone e message são obrigatórios.' });
           }
-          const delivery = await manager.sendText(body.phone, body.message);
-          return sendJson(res, 200, { ok: true, ...delivery });
+          await manager.sendText(body.phone, body.message);
+          return sendJson(res, 200, { ok: true });
         }
 
         if (method === 'POST' && path === '/internal/disconnect') {
@@ -156,7 +167,7 @@ export function createGatewayServer({ manager, gatewayToken, adminToken, logger 
 
       return sendJson(res, 404, { ok: false, message: 'Recurso não encontrado.' });
     } catch (error) {
-      logger.error('[WhatsApp Gateway] Erro:', error?.message || error);
+      logger.error('[WhatsApp Gateway] Falha ao processar solicitação.');
       return sendJson(res, 500, {
         ok: false,
         message: 'Erro interno no serviço de WhatsApp.'
@@ -171,25 +182,32 @@ function isMainModule() {
 }
 
 if (isMainModule()) {
-  loadLocalEnvFiles(ROOT_DIR);
+  process.umask(0o077);
+  const production=process.env.NODE_ENV==='production';
+  if (!production) loadLocalEnvFiles(ROOT_DIR);
 
   const port = Number(process.env.WHATSAPP_GATEWAY_PORT || 3030);
   const host = process.env.WHATSAPP_GATEWAY_HOST || '127.0.0.1';
   const sessionDir = process.env.WHATSAPP_SESSION_DIR || resolve(ROOT_DIR, 'whatsapp-session');
   const gatewayToken = process.env.WHATSAPP_GATEWAY_TOKEN || '';
-  const adminToken = process.env.WHATSAPP_ADMIN_TOKEN || '';
+  const adminToken = production ? '' : process.env.WHATSAPP_ADMIN_TOKEN || '';
+  const sessionKey = process.env.WHATSAPP_SESSION_KEY;
+  if(production && (host!=='127.0.0.1' || gatewayToken.length<32 || !/^[a-f0-9]{64}$/i.test(sessionKey) || sessionKey===gatewayToken)){
+    throw Error('Configuração de produção incompleta ou inválida.');
+  }
+  if (!resolve(sessionDir).endsWith('/whatsapp-session') && !resolve(sessionDir).endsWith('\\whatsapp-session')) throw Error('A pasta de sessão deve se chamar whatsapp-session.');
 
-  const manager = new BaileysManager({ sessionDir });
+  const manager = new BaileysManager({ sessionDir, sessionKey });
   const server = createGatewayServer({ manager, gatewayToken, adminToken });
 
   server.listen(port, host, () => {
     console.log(`[WhatsApp Gateway] Rodando em http://${host}:${port}`);
-    console.log(`[WhatsApp Gateway] Painel admin em http://${host}:${port}/admin/whatsapp-connect`);
-    if (!adminToken) {
+    if (!production) console.log(`[WhatsApp Gateway] Painel admin em http://${host}:${port}/admin/whatsapp-connect`);
+    if (!production && !adminToken) {
       console.warn('[WhatsApp Gateway] AVISO: WHATSAPP_ADMIN_TOKEN não definido. Configure no .env para acessar o painel.');
     }
     void manager.connect().catch((error) => {
-      console.error('[WhatsApp Gateway] Falha ao iniciar Baileys:', error?.message || error);
+      console.error('[WhatsApp Gateway] Falha de conexão. Nova tentativa agendada.');
     });
   });
 }

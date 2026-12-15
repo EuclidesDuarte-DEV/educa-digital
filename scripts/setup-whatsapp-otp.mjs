@@ -1,7 +1,6 @@
 import crypto from 'node:crypto';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
-import readline from 'node:readline/promises';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const ROOT_DIR = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -73,7 +72,7 @@ function isPlaceholder(value) {
 }
 
 function generateAdminPasscode() {
-  return `educa-${crypto.randomBytes(24).toString('hex')}`;
+  return `educa-${crypto.randomBytes(32).toString('hex')}`;
 }
 
 export async function ensureWhatsappEnv({
@@ -100,16 +99,17 @@ export async function ensureWhatsappEnv({
     ...existingEnv
   };
 
+  if ([merged.NODE_ENV, merged.APP_ENV].includes('production')) throw Error('Use apenas arquivos de desenvolvimento no inicializador local.');
   let changed = !existsSync(envPath) || !existsSync(devVarsPath);
   let generatedAdminToken = false;
 
   if (isPlaceholder(merged.WHATSAPP_GATEWAY_TOKEN)) {
-    merged.WHATSAPP_GATEWAY_TOKEN = crypto.randomBytes(24).toString('hex');
+    merged.WHATSAPP_GATEWAY_TOKEN = crypto.randomBytes(32).toString('hex');
     changed = true;
   }
 
   if (isPlaceholder(merged.OTP_HASH_PEPPER)) {
-    merged.OTP_HASH_PEPPER = crypto.randomBytes(24).toString('hex');
+    merged.OTP_HASH_PEPPER = crypto.randomBytes(32).toString('hex');
     changed = true;
   }
 
@@ -118,16 +118,6 @@ export async function ensureWhatsappEnv({
     if (interactive) {
       if (typeof promptAdminToken === 'function') {
         chosen = String(await promptAdminToken()).trim();
-      } else {
-        const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
-        try {
-          const answer = await rl.question(
-            'Digite a senha que você quer usar no painel /admin/whatsapp-connect (ou aperte Enter para gerar automaticamente): '
-          );
-          chosen = answer.trim();
-        } finally {
-          rl.close();
-        }
       }
     }
     merged.WHATSAPP_ADMIN_TOKEN = chosen || generateAdminPasscode();

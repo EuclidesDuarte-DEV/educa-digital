@@ -71,8 +71,6 @@ def _json_response(data: dict, status: int = 200) -> Response:
 
 
 def _is_dev_environment() -> bool:
-    if os.environ.get("OTP_DEV_FALLBACK") == "true":
-        return True
     node_env = os.environ.get("NODE_ENV", "").lower()
     app_env = os.environ.get("APP_ENV", "").lower()
     return node_env != "production" and app_env != "production"
@@ -161,8 +159,11 @@ def _http_json(url: str, method: str = "GET", headers: dict | None = None, paylo
     if data is not None:
         req_headers.setdefault("Content-Type", "application/json")
     req = urllib.request.Request(url, data=data, headers=req_headers, method=method)
+    class NoRedirect(urllib.request.HTTPRedirectHandler):
+        def redirect_request(self, *args, **kwargs):
+            return None
     try:
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
+        with urllib.request.build_opener(NoRedirect).open(req, timeout=timeout) as resp:
             body = resp.read().decode("utf-8") or "{}"
             return resp.status, json.loads(body)
     except urllib.error.HTTPError as err:
@@ -184,8 +185,7 @@ def _gateway_config() -> tuple[str, str, str]:
 def _send_whatsapp_message(phone: str, message: str) -> dict:
     provider, gateway_url, gateway_token = _gateway_config()
     if provider == "console":
-        current_app.logger.info("[WhatsApp Console] Para %s: %s", phone, message)
-        return {"delivered": True, "delivery": "console"}
+        raise RuntimeError("Envio indisponível.")
 
     if provider == "evolution":
         evo_url = os.environ.get("EVOLUTION_API_URL", "").rstrip("/")
@@ -220,27 +220,10 @@ def _send_otp_via_adapter(phone: str, code: str) -> dict:
         f"Educa+ Digital: seu código de acesso é *{code}*. "
         "Ele expira em 5 minutos. Por segurança, nunca compartilhe este código."
     )
-    dev_mode = _is_dev_environment()
-    dev_fallback = dev_mode and os.environ.get("OTP_DEV_FALLBACK") != "false"
-
-    if dev_mode:
-        print(f"[WhatsApp OTP][DEV] Código para {phone}: {code} (expira em 5 min)", flush=True)
-
-    provider, _, _ = _gateway_config()
-    if provider == "console":
-        return {"delivered": True, "delivery": "console"}
-
     try:
         return _send_whatsapp_message(phone, message)
-    except Exception as exc:
-        if dev_fallback:
-            print(
-                f"[WhatsApp OTP][DEV FALLBACK] Falha ao enviar via {provider} ({exc}). "
-                "Use o código exibido no console.",
-                flush=True,
-            )
-            return {"delivered": True, "delivery": "console_fallback", "warning": str(exc)}
-        return {"delivered": False, "delivery": provider, "error": str(exc)}
+    except Exception:
+        return {"delivered": False, "error": "Envio indisponível."}
 
 
 def _extract_admin_token() -> str:
@@ -550,10 +533,11 @@ def create_whatsapp_otp_blueprint(base_dir: Path, get_db, read_body) -> Blueprin
                     "connected": False,
                     "phone": None,
                     "qrDataUrl": None,
-                    "lastError": f'Serviço Baileys offline em {gateway_url}. Inicie com "npm run whatsapp". ({exc})',
+                    "lastError": "Gateway indisponível.",
                 }
             )
 
+    @bp.post("/admin/whatsapp-connect/reconnect")
     @bp.post("/admin/whatsapp-connect/disconnect")
     def admin_whatsapp_disconnect():
         auth_err = _require_admin_token()
@@ -576,7 +560,7 @@ def create_whatsapp_otp_blueprint(base_dir: Path, get_db, read_body) -> Blueprin
         headers = {"Authorization": f"Bearer {gateway_token}"} if gateway_token else {}
         try:
             status, payload = _http_json(
-                f"{gateway_url}/internal/disconnect",
+                f"{gateway_url}/internal/{request.path.rsplit('/', 1)[-1]}",
                 method="POST",
                 headers=headers,
                 payload={},
@@ -589,7 +573,7 @@ def create_whatsapp_otp_blueprint(base_dir: Path, get_db, read_body) -> Blueprin
                 )
             return _json_response({"ok": True, "provider": provider, **payload})
         except Exception as exc:
-            return _json_response({"ok": False, "message": str(exc)}, 502)
+            return _json_response({"ok": False, "message": "Gateway indisponível."}, 502)
 
     @bp.post("/admin/whatsapp-connect/test-message")
     def admin_whatsapp_test_message():
@@ -611,6 +595,6 @@ def create_whatsapp_otp_blueprint(base_dir: Path, get_db, read_body) -> Blueprin
             )
             return _json_response({"ok": True, "message": "Mensagem de teste enviada pelo WhatsApp conectado."})
         except Exception as exc:
-            return _json_response({"ok": False, "message": str(exc)}, 502)
+            return _json_response({"ok": False, "message": "Gateway indisponível."}, 502)
 
     return bp

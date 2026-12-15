@@ -156,25 +156,23 @@ export function createD1OtpStore(db) {
       };
     },
 
-    async invalidateActiveForPhone(phone) {
-      await db
-        .prepare('UPDATE otp_codes SET used = 1 WHERE phone = ? AND used = 0')
-        .bind(phone)
-        .run();
-    },
-
-    async createOtp({ phone, codeHash, expiresAt, requestIp, createdAt }) {
-      const result = await db
-        .prepare(
-          'INSERT INTO otp_codes (phone, code_hash, expires_at, attempts, used, request_ip, created_at) VALUES (?, ?, ?, 0, 0, ?, ?)'
-        )
-        .bind(phone, codeHash, expiresAt, requestIp || null, createdAt)
-        .run();
-      const inserted = await db
-        .prepare('SELECT id FROM otp_codes WHERE phone = ? AND created_at = ? ORDER BY id DESC LIMIT 1')
-        .bind(phone, createdAt)
-        .first();
-      return Number(result?.meta?.last_row_id || inserted?.id || 0);
+    async reserve({ phone, codeHash, expiresAt, requestIp, createdAt }) {
+      // D1 serializa a reserva e a invalidação. Uma corrida perdida não revoga o código vencedor.
+      const since = createdAt - RATE_LIMIT_WINDOW_SECONDS;
+      const statements = [
+        db.prepare('DELETE FROM otp_codes WHERE created_at <= ?').bind(since),
+        db.prepare(`INSERT INTO otp_codes(phone,code_hash,expires_at,request_ip,created_at)
+          SELECT ?,?,?,?,? WHERE NOT EXISTS
+            (SELECT 1 FROM otp_codes WHERE phone=? AND created_at>?)
+          AND (SELECT COUNT(*) FROM otp_codes WHERE phone=? AND created_at>?) < ?
+          AND (SELECT COUNT(*) FROM otp_codes WHERE request_ip=? AND created_at>?) < ?`)
+          .bind(phone,codeHash,expiresAt,requestIp,createdAt,phone,createdAt-RESEND_COOLDOWN_SECONDS,
+            phone,since,RATE_LIMIT_MAX_REQUESTS,requestIp,since,RATE_LIMIT_MAX_REQUESTS),
+        db.prepare(`UPDATE otp_codes SET used=1 WHERE phone=? AND used=0
+          AND id < (SELECT MAX(id) FROM otp_codes WHERE phone=?)`).bind(phone,phone)
+      ];
+      const [,insert] = await db.batch(statements);
+      return insert.meta.changes === 1 ? insert.meta.last_row_id : 0;
     },
 
     async markUsed(id) {
@@ -192,7 +190,7 @@ export function createD1OtpStore(db) {
 
     async incrementAttempts(id, { markUsed = false } = {}) {
       await db
-        .prepare('UPDATE otp_codes SET attempts = attempts + 1, used = CASE WHEN ? = 1 THEN 1 ELSE used END WHERE id = ?')
+        .prepare('UPDATE otp_codes SET attempts = attempts + 1, used = CASE WHEN ? = 1 OR attempts >= 4 THEN 1 ELSE used END WHERE id = ? AND used=0')
         .bind(markUsed ? 1 : 0, id)
         .run();
     },
@@ -302,6 +300,7 @@ export function createMemoryUserStore() {
 
 export async function requestWhatsappOtp({
   phone,
+  purpose = 'login',
   requestIp,
   env = {},
   whatsappService,
@@ -347,13 +346,13 @@ export async function requestWhatsappOtp({
     };
   }
 
-  await store.invalidateActiveForPhone(normalizedPhone);
+  if (!store.reserve) await store.invalidateActiveForPhone(normalizedPhone);
 
   const code = generateSecureOtpCode();
-  const codeHash = await hashOtpCode(normalizedPhone, code, env.OTP_HASH_PEPPER);
+  const codeHash = await hashOtpCode(normalizedPhone, code, purpose === 'delete' ? 'delete:'+env.OTP_HASH_PEPPER : env.OTP_HASH_PEPPER);
   const expiresAt = now + OTP_TTL_SECONDS;
 
-  const otpId = await store.createOtp({
+  const otpId = await (store.reserve || store.createOtp)({
     phone: normalizedPhone,
     codeHash,
     expiresAt,
@@ -361,12 +360,18 @@ export async function requestWhatsappOtp({
     createdAt: now
   });
 
-  const deliveryResult = await whatsappService.sendOtpCode({
+  if (!otpId) return {status:429, body:{ok:false, retry_after_seconds:60,
+    message:'Aguarde um minuto antes de pedir outro código.'}};
+  let deliveryResult;
+  try {
+    deliveryResult = await whatsappService.sendOtpCode({
+    purpose,
     phone: normalizedPhone,
     code,
     expiresInMinutes: Math.round(OTP_TTL_SECONDS / 60)
   });
 
+  } catch { deliveryResult = {delivered:false}; }
   if (!deliveryResult.delivered) {
     await store.markUsed(otpId);
     return {
@@ -394,6 +399,7 @@ export async function requestWhatsappOtp({
 
 export async function verifyWhatsappOtp({
   phone,
+  purpose = 'login',
   code,
   name,
   env = {},
@@ -410,8 +416,8 @@ export async function verifyWhatsappOtp({
     };
   }
 
-  const cleanCode = String(code ?? '').replace(/\D/g, '');
-  if (cleanCode.length !== 6) {
+  const cleanCode = String(code ?? '').trim();
+  if (!/^\d{6}$/.test(cleanCode)) {
     return {
       status: 400,
       body: { ok: false, message: 'Digite os 6 dígitos do código recebido no WhatsApp.' }
@@ -454,7 +460,7 @@ export async function verifyWhatsappOtp({
     };
   }
 
-  const submittedHash = await hashOtpCode(normalizedPhone, cleanCode, env.OTP_HASH_PEPPER);
+  const submittedHash = await hashOtpCode(normalizedPhone, cleanCode, purpose === 'delete' ? 'delete:'+env.OTP_HASH_PEPPER : env.OTP_HASH_PEPPER);
   if (!constantTimeEqual(submittedHash, record.code_hash)) {
     const nextAttempts = Number(record.attempts) + 1;
     const limitReached = nextAttempts >= MAX_VERIFY_ATTEMPTS;
@@ -491,6 +497,7 @@ export async function verifyWhatsappOtp({
     };
   }
 
+  if (purpose === 'delete') return {status:200,body:{ok:true}};
   const cleanName = String(name ?? '').trim().replace(/\s+/g, ' ').slice(0, 80) || 'Participante';
   const localPhone = toLocalBrazilianPhone(normalizedPhone);
   const user = await findOrCreateUser({

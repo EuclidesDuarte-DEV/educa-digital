@@ -21,7 +21,12 @@ binding = "AI"
 
 # O motor Kokoro no navegador não exige Containers ou Durable Objects.
 
+[version_metadata]
+binding = "VERSION"
+
 [vars]
+WHATSAPP_PROVIDER = "baileys"
+OTP_DEV_FALLBACK = "false"
 LIA_CONTAINER_ENABLED = "false"
 LIA_ENABLED = "false"
 # Voice stays STAFF ONLY by default. Enable publicly only after load/security tests.

@@ -40,7 +40,10 @@ jobs:
               const accountReady=contacts.ok&&(await contacts.text()).includes('currentContact')&&levels.ok&&(await levels.text()).includes("version:'11263'");
               const levelAuth=await fetch(root+'/api/modo-livre/nivel',{signal:AbortSignal.timeout(10000)});
               const levelReady=levelAuth.status===401;
-              if(res.ok&&html.includes(expected)&&html.includes('guard=11251&arrivals=11257')&&html.includes('lia-kokoro-browser.js?v=11157&mirror=2')&&required.every(path=>html.includes(path))&&cssReady&&arrivalsReady&&neuralReady&&html.includes('callvoice=11261')&&html.includes('accessibility.js?v=11148&neural=11261&guide=11262')&&html.includes('guide=11241&voice=11262&account=11263')&&html.includes('web-contact-profile-v11214.js?v=11214&contacts=11263')&&accountReady&&levelReady){
+              const release=await (await fetch(root+'/api/saude',{cache:'no-store'})).json();
+              const panel=await fetch(root+'/admin/whatsapp-connect',{redirect:'error'});
+              const otpReady=release.release==='whatsapp-otp-1' && Boolean(release.version) && panel.ok && (await panel.text()).includes('adminTokenInput');
+              if(otpReady&&res.ok&&html.includes(expected)&&html.includes('guard=11251&arrivals=11257')&&html.includes('lia-kokoro-browser.js?v=11157&mirror=2')&&required.every(path=>html.includes(path))&&cssReady&&arrivalsReady&&neuralReady&&html.includes('callvoice=11261')&&html.includes('accessibility.js?v=11148&neural=11261&guide=11262')&&html.includes('guide=11241&voice=11262&account=11263')&&html.includes('web-contact-profile-v11214.js?v=11214&contacts=11263')&&accountReady&&levelReady){
                 ready=true;console.log('Revisão oficial confirmada: '+expected);break;
               }
               console.log('Site oficial ainda sem a revisão esperada: '+res.status+' (checagem '+n+')');

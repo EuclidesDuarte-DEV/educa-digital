@@ -47,3 +47,10 @@ lia_motor/generated/
 # Sessao local do WhatsApp (Baileys / wwebjs)
 whatsapp-session/
 .wwebjs_auth/
+
+# Nunca versionar credenciais do host ou relatórios de testes locais
+gateway.env*
+senha-admin*.txt
+pendente.json
+artifacts/
+*.sqlite-*

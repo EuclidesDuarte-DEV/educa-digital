@@ -26,7 +26,7 @@
     try{
       const user=JSON.parse(localStorage.getItem('educaRememberedUser')||'null');
       const phone=String(user?.phone||'').replace(/\D/g,'');
-      if(/^\d{10,11}$/.test(phone))return {key:STORE+':account:'+phone,registered:true,token:/^[a-f0-9]{64}$/.test(user?.levelToken||'')?user.levelToken:''};
+      if(/^\d{10,11}$/.test(phone))return {key:STORE+':account:'+phone,registered:true,phone,token:user.session?'cookie':/^[a-f0-9]{64}$/.test(user?.levelToken||'')?user.levelToken:''};
     }catch(_){}
     return {key:STORE+':guest',registered:false,token:''};
   }
@@ -59,7 +59,7 @@
     const target=model,identity=account;
     if(!identity.registered||!identity.token||typeof window.fetch!=='function'||syncing.has(target))return;
     syncing.add(target);
-    const headers={Authorization:'Bearer '+identity.token,'Content-Type':'application/json'};
+    const headers=identity.token==='cookie'?{'X-Educa-Phone':identity.phone,'Content-Type':'application/json'}:{Authorization:'Bearer '+identity.token,'Content-Type':'application/json'};
     try{
       const get=await window.fetch('/api/modo-livre/nivel',{headers,cache:'no-store'});
       if(get.status===401){target.authRequired=true;throw Error('Sessão expirada');}

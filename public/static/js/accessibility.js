@@ -59,10 +59,41 @@
     if (!prefs.reading) { pendingGuide = null; retryGuide=null; guideKey='';clearTimeout(guideTimer);stopReading(); }
     window.dispatchEvent(new CustomEvent('educa:accessibility-change', { detail: { ...prefs } }));
   }
+  let revision=0, writes=Promise.resolve();
+  function account(){
+    if (window.EducaFreeView?.isGuestTraining?.()) return null;
+    try {
+      const user=JSON.parse(localStorage.getItem('educaRememberedUser')||'null');
+      return user?.session ? user.phone : null;
+    } catch { return null; }
+  }
+  async function restoreAccount(phone){
+    const at=revision;
+    try {
+      const response=await fetch('/api/perfil-acessibilidade',{cache:'no-store',headers:{'X-Educa-Phone':phone}});
+      if(!response.ok)return;
+      const {perfil}=await response.json();
+      if(!perfil || account()!==phone || revision!==at)return;
+      prefs=normalize({text:({grande:'large',extra_grande:'extra'})[perfil.tamanho_fonte]||'normal',
+        reading:Boolean(perfil.narracao_automatica), colors:Boolean(perfil.alto_contraste),configured:true});
+      apply();save(prefs);
+    }catch { /* Mantém as preferências locais sem rede. */ }
+  }
   function update(next) {
+    revision++;
     prefs = normalize({ ...prefs, ...next });
     apply();
     save(prefs);
+    const phone=account();
+    if(phone){
+      const body=JSON.stringify({phone,tamanho_fonte:({large:'grande',extra:'extra_grande'})[prefs.text]||'normal',
+        alto_contraste:prefs.colors,narracao_automatica:prefs.reading});
+      writes=writes.then(async()=>{
+        if(account()!==phone)return;
+        const r=await fetch('/api/perfil-acessibilidade',{method:'PATCH',headers:{'Content-Type':'application/json'},body});
+        if(!r.ok)throw Error();
+      }).catch(()=>report('Alteração salva apenas neste aparelho. Verifique sua conexão e sessão.'));
+    }
     report('Preferência aplicada. Você pode mudar novamente quando quiser.');
     if (prefs.reading && next.reading === true) {
       const t = document.querySelector('#educaTourTitle')?.textContent?.trim();
@@ -248,5 +279,5 @@
   apply();
   // V111.34: painel apenas sob demanda; guia visual é o primeiro contato.
   // Não abrir o diálogo automaticamente, mesmo em uma primeira visita.
-  window.EducaAccessibility = Object.freeze({ open, get: () => ({ ...prefs }), update, speak, stopReading });
+  window.EducaAccessibility = Object.freeze({ open, restoreAccount, get: () => ({ ...prefs }), update, speak, stopReading });
 })();

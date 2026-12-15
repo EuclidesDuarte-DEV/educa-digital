@@ -188,7 +188,7 @@
       <div class="hero-copy">
         <p class="hero-eyebrow">UM LUGAR SEGURO PARA APRENDER</p>
         <h1>Aprenda no seu ritmo. <span>Pratique com segurança.</span></h1>
-        <p class="hero-subtitle">Treine Pix, mensagens e serviços com segurança, sem dinheiro real nem dados pessoais.</p>
+        <p class="hero-subtitle">Pratique sem dinheiro real. Este simulador educacional não tem vínculo oficial com os aplicativos representados.</p>
         <div class="hero-trust-row" aria-label="Benefícios da experiência">
           <span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg> Sem dinheiro real</span><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg> Sem CPF ou senha</span>
         </div>
@@ -1394,7 +1394,7 @@
             <span>Celular com DDD</span>
             <input id="quickPhone" name="quickPhone" type="tel" inputmode="numeric" autocomplete="tel-national" maxlength="16" required placeholder="(65) 99999-9999" aria-describedby="phoneOnlyNotice">
           </label>
-          <p class="quick-start-trust" id="phoneOnlyNotice">Enviaremos um código de 6 dígitos pelo WhatsApp para salvar seu progresso. Você pode praticar sem informar o número.</p>
+          <p class="quick-start-trust" id="phoneOnlyNotice">Enviaremos um código de 6 dígitos pelo WhatsApp. Guardamos seu nome, quando informado, telefone, progresso e preferências. Você pode praticar sem informar o número.</p>
           <a href="/privacidade.html" target="_blank" rel="noopener" style="text-decoration:underline;color:inherit;font-size:1rem">Política de privacidade e direitos LGPD (abre nova aba)</a>
           <p class="quick-start-message" id="quickStartMessage" hidden role="alert" aria-live="polite"></p>
           <button class="quick-start-primary" id="quickSaveBtn" type="submit">Continuar <span aria-hidden="true">→</span></button>
@@ -1426,14 +1426,10 @@
           <span class="modal-kicker">CONFIRMAÇÃO NO WHATSAPP</span>
           <h2>Digite o código enviado no WhatsApp.</h2>
           <p>Enviamos um código de 6 dígitos para <strong id="otpTargetPhone">seu celular</strong>. Ele vale por 5 minutos.</p>
-          <div class="demo-code" id="demoCodeBox" hidden>
-            <small>Código mostrado somente neste treino:</small>
-            <strong id="demoCodeValue">000000</strong>
-          </div>
           <form id="returnCodeForm" class="return-form" novalidate>
             <label>
               <span>Código de 6 números</span>
-              <input id="returnCode" class="code-input" type="text" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="_ _ _ _ _ _">
+              <input id="returnCode" class="code-input" type="password" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="_ _ _ _ _ _">
             </label>
             <p class="return-message" id="returnCodeMessage" hidden></p>
             <button class="return-primary" type="submit">Confirmar código</button>

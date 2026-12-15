@@ -124,6 +124,19 @@ from services.whatsapp_otp_flask import create_whatsapp_otp_blueprint
 app.register_blueprint(create_whatsapp_otp_blueprint(BASE_DIR, db, read_body))
 
 
+@app.before_request
+def restrict_local_identity():
+    """O Flask de demonstração não é o servidor público de identidade."""
+    paths = ("/api/conta", "/api/login/", "/auth/whatsapp/", "/admin/whatsapp-connect",
+             "/api/progresso", "/api/perfil-acessibilidade", "/api/modo-livre/nivel")
+    if request.path.startswith(paths):
+        local = request.remote_addr in ("127.0.0.1", "::1") and request.host.split(":")[0] in ("localhost", "127.0.0.1")
+        if (not local or "production" in (os.getenv("NODE_ENV", "").lower(), os.getenv("APP_ENV", "").lower())
+                or request.headers.get("X-Forwarded-For") or request.headers.get("CF-Connecting-IP")
+                or request.headers.get("Origin", request.host_url.rstrip("/")) != request.host_url.rstrip("/")):
+            return fail(403, "Use o Worker oficial para autenticação.")
+
+
 @app.errorhandler(BadRequest)
 def bad_request(_exception):
     return fail(400, "JSON inválido.")

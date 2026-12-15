@@ -1,8 +1,9 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" aria-hidden="true">
-  <rect width="512" height="512" rx="112" fill="#fff"/>
-  <path d="M88 154v204h68V220l100 75 100-75v138h68V154l-168 126L88 154Z" fill="#EA4335"/>
-  <path d="M88 154 256 280l-33 25L88 204Z" fill="#C5221F"/>
-  <path d="m424 154-168 126 33 25 135-101Z" fill="#FBBC04"/>
-  <path d="M88 204v154h68V255l-68-51Z" fill="#4285F4"/>
-  <path d="M424 204v154h-68V255l68-51Z" fill="#34A853"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" aria-hidden="true">
+<defs><linearGradient id="bg" x2="0" y2="1"><stop stop-color="#fff"/><stop offset="1" stop-color="#f7faff"/></linearGradient></defs>
+<rect width="512" height="512" rx="116" fill="url(#bg)"/>
+<path fill="#4285f4" d="M66 167h86v231H94a28 28 0 0 1-28-28Z"/>
+<path fill="#34a853" d="M360 167h86v203a28 28 0 0 1-28 28h-58Z"/>
+<path fill="#ea4335" d="m152 132 104 78 104-78v114l-104 78-104-78Z"/>
+<path fill="#c5221f" d="M66 181v-28c0-37 40-56 69-34l17 13v114Z"/>
+<path fill="#fbbc04" d="M446 181v-28c0-37-40-56-69-34l-17 13v114Z"/>
 </svg>

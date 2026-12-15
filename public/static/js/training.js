@@ -1215,9 +1215,9 @@
     progressFill.style.width = `${n * 25}%`;
   }
 
-  function saveRememberedUser(name, phone, levelToken) {
+  function saveRememberedUser(name, phone, levelToken, session = false) {
     try {
-      localStorage.setItem('educaRememberedUser', JSON.stringify({ name, phone, levelToken: typeof levelToken==='string'?levelToken:undefined }));
+      localStorage.setItem('educaRememberedUser', JSON.stringify({ name, phone, session, levelToken: typeof levelToken==='string'?levelToken:undefined }));
     } catch (_) {}
     participantName = name || '';
     progressSaved = true;
@@ -1319,7 +1319,19 @@
     selectLessonsOwner(digits);
     void flushGuestProgress(digits);
     try {
-      const response = await fetch(`/api/progresso?phone=${encodeURIComponent(digits)}`);
+      const user=getRememberedUser();
+      const response = user?.session
+        ? await fetch('/api/progresso',{headers:{'X-Educa-Phone':digits},cache:'no-store'})
+        : await fetch(`/api/progresso?phone=${encodeURIComponent(digits)}`);
+      if (response.status===401 || response.status===403) {
+        if (getRememberedUser()?.phone===digits) {
+          clearRememberedUser(false);
+          openStartModal({entry:true});
+          showQuickStartMessage('Sua sessão terminou. Confirme o telefone para continuar.');
+        }
+        return;
+      }
+      if (user?.session && response.ok) void window.EducaAccessibility?.restoreAccount?.(digits);
       if (!response.ok) return;
       const data = await response.json();
       if(lessonsOwner!==lessonsKey(digits))return;
@@ -1333,7 +1345,9 @@
     } catch (_) {}
   }
 
-  function clearRememberedUser() {
+  function clearRememberedUser(revoke=true) {
+    if (revoke) void fetch('/auth/whatsapp/logout',{method:'POST',keepalive:true}).catch(()=>{});
+    selectLessonsOwner('');
     try {
       localStorage.removeItem('educaRememberedUser');
     } catch (_) {}
@@ -2081,7 +2095,7 @@
     const user = getRememberedUser();
     if (user?.name && user?.phone) {
       participantName = user.name; progressSaved = true; accessMode = 'registered';
-      if (!/^[a-f0-9]{64}$/.test(user.levelToken || '')) { void reauthenticateLevel(); return; }
+      if (!user.session && !/^[a-f0-9]{64}$/.test(user.levelToken || '')) { void reauthenticateLevel(); return; }
       void loadServerProgress(user.phone);
       // Tela cheia é sempre escolha explícita pelo botão "Tela cheia".
       startTraining({ focus: true, boot: true });
@@ -2197,11 +2211,8 @@
         return showReturnMessage(returnCodeMessage, data.message || 'Código incorreto.');
       }
       isGuestPretest = false;
-      saveRememberedUser(data.name || 'Participante', data.phone || returningPhone, data.level_token);
-      if (/^[a-f0-9]{32}$/.test(data.deletion_code || '')) {
-        try { localStorage.setItem('educaDeletionKey:'+String(data.phone || returningPhone).replace(/\D/g,''),data.deletion_code); } catch (_) {}
-        window.alert('Guarde seu código privado de exclusão em local seguro:\n\n'+data.deletion_code+'\n\nNão compartilhe este código.');
-      }
+      saveRememberedUser(data.name || 'Participante', data.phone || returningPhone, data.level_token, data.session === true);
+      if (returnCode) returnCode.value = '';
       await loadServerProgress(data.phone || returningPhone);
       closeReturnModal();
       startTraining({ focus: true, boot: true });
@@ -3373,6 +3384,10 @@
   currentLearningTopic = '';
   currentTopicAction = '';
 
+  window.addEventListener('storage', event => {
+    if (event.key==='educaRememberedUser' && event.oldValue && event.newValue!==event.oldValue && accessMode==='registered') location.reload();
+  });
+
   // V102: landing começa SEMPRE no pré-teste; usuário salvo só continua por clique.
   trainingStarted = false;
   setView('home');
@@ -3380,7 +3395,7 @@
   if (autoPrototypeWeb && mobileOrTablet) {
     const user = getRememberedUser();
     // Conta válida retorna ao treino. Quem chega sem conta escolhe como entrar.
-    if (user?.phone && /^[a-f0-9]{64}$/.test(user.levelToken || '')) {
+    if (user?.phone && (user.session || /^[a-f0-9]{64}$/.test(user.levelToken || ''))) {
       void loadServerProgress(user.phone);
       startTraining({focus:true,boot:false});
     }

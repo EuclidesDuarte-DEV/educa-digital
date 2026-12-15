@@ -3,14 +3,13 @@ import { installCharacterSecurityNote } from './lia-neural-security-v11245.js';
 /**
  * API do Educa+ Digital em Cloudflare Workers.
  *
- * Esta é uma demonstração educativa. O código de acesso aparece na tela;
- * portanto, não deve ser usado como autenticação de uma aplicação real.
+ * Acesso público por OTP. Demonstração isolada no desenvolvimento local.
  *
  * A interface estática é a mesma servida pelo app.py (pasta public).
  */
 import { MODULOS } from './catalogo.js';
 import { privacyRequest, privacyAdminDelete, privacySelfDelete, registerWithDeletionCredential } from './privacy-requests.js';
-import { issueLevelSession, levelProgressApi } from './modo-livre-progress-v11263.js';
+import { issueLevelSession, levelProgressApi, verifiedSession, sessionCookie } from './modo-livre-progress-v11263.js';
 import { responderModoLivre } from './free-chat.js';
 import { neuralApi, neuralReadiness } from './lia-neural.js';
 import { setupNeuralDB, trainingOutcome, trainingReadiness } from './lia-neural-learning-v11196.js';
@@ -19,6 +18,7 @@ import { hqWebVoiceStatus, webHQVoice } from './lia-web-hq-tts.js';
 import { createWhatsappService } from './services/whatsappService.js';
 import { renderWhatsappConnectPage } from './services/whatsappAdminPage.js';
 import {
+  hashOtpCode,
   constantTimeEqual,
   createD1OtpStore,
   createMemoryOtpStore,
@@ -248,13 +248,13 @@ async function confirmarCodigo(request, env) {
   });
 }
 
-async function consultarProgresso(url, env) {
-  const telefone = somenteNumeros(url.searchParams.get('phone'));
+async function consultarProgresso(url, env, owner) {
+  const telefone = somenteNumeros(owner?.numero || url.searchParams.get('phone'));
   if (!telefoneValido(telefone)) {
     return erro(400, 'Celular inválido.');
   }
 
-  const usuario = await buscarUsuario(env, telefone);
+  const usuario = owner || await buscarUsuario(env, telefone);
   if (!usuario) {
     return erro(404, 'Usuário não encontrado.');
   }
@@ -271,9 +271,10 @@ async function consultarProgresso(url, env) {
   return responder({ ok: true, atividades: registros.results || [] });
 }
 
-async function salvarProgresso(request, env) {
+async function salvarProgresso(request, env, owner) {
   const dados = await lerDados(request);
-  const telefone = somenteNumeros(dados.phone);
+  const telefone = somenteNumeros(dados.phone || owner?.numero);
+  if (owner && normalizeBrazilianPhone(telefone)!==normalizeBrazilianPhone(owner.numero)) return erro(403,'Conta diferente da sessão.');
   const codigoAtividade = String(dados.activity_code || '').trim();
   const evento = String(dados.event || 'complete').toLowerCase();
 
@@ -287,7 +288,7 @@ async function salvarProgresso(request, env) {
     return erro(404, 'Atividade não encontrada.');
   }
 
-  const usuario = await buscarUsuario(env, telefone);
+  const usuario = owner || await buscarUsuario(env, telefone);
   if (!usuario) {
     return erro(404, 'Usuário não encontrado.');
   }
@@ -336,9 +337,9 @@ async function salvarProgresso(request, env) {
   return responder({ ok: true, activity_code: codigoAtividade, ...registro });
 }
 
-async function lerAcessibilidade(url, env) {
-  const telefone = somenteNumeros(url.searchParams.get('phone'));
-  const usuario = await buscarUsuario(env, telefone);
+async function lerAcessibilidade(url, env, owner) {
+  const telefone = somenteNumeros(owner?.numero || url.searchParams.get('phone'));
+  const usuario = owner || await buscarUsuario(env, telefone);
   if (!usuario) {
     return erro(404, 'Usuário não encontrado.');
   }
@@ -367,10 +368,11 @@ async function lerAcessibilidade(url, env) {
   return responder({ ok: true, perfil });
 }
 
-async function salvarAcessibilidade(request, env) {
+async function salvarAcessibilidade(request, env, owner) {
   const dados = await lerDados(request);
-  const telefone = somenteNumeros(dados.phone);
-  const usuario = await buscarUsuario(env, telefone);
+  const telefone = somenteNumeros(dados.phone || owner?.numero);
+  if (owner && normalizeBrazilianPhone(telefone)!==normalizeBrazilianPhone(owner.numero)) return erro(403,'Conta diferente da sessão.');
+  const usuario = owner || await buscarUsuario(env, telefone);
 
   if (!usuario) {
     return erro(404, 'Usuário não encontrado.');
@@ -632,13 +634,13 @@ async function rotearApi(request, env, url, ctx) {
     return responder({ok:true,projeto:'Educa+ Digital',conversa:env?.AI?.run?'workers-ai':'aguardando-binding-ai',voz_neural_online:liaConfigured(env)&&liaPublicVoice(env),voz_alternativa:'voz-feminina-pt-br-do-navegador',precisa_cmd:false});
   }
   if (metodo === 'GET' && rota === '/api/saude') {
-    return responder({ ok: true, servico: 'Educa+ Digital Cloudflare' });
+    return responder({ ok: true, servico: 'Educa+ Digital Cloudflare', release:'whatsapp-otp-1', version:env.VERSION?.id });
   }
   if (metodo === 'GET' && rota === '/api/estrutura') {
     return responder({ ok: true, modulos: MODULOS });
   }
   if (metodo === 'POST' && rota === '/api/privacidade/solicitacoes') return privacyRequest(request,env);
-  if (metodo === 'POST' && rota === '/api/privacidade/excluir') return privacySelfDelete(request,env);
+  if (metodo === 'POST' && rota === '/api/privacidade/excluir') return localDemoAllowed(request,env) ? privacySelfDelete(request,env) : rotearWhatsappAuth(request,env,url);
   if (metodo === 'POST' && rota === '/api/privacidade/admin/excluir') return privacyAdminDelete(request,env);
   if (['/api/conta','/api/login/codigo','/api/login/confirmar'].includes(rota) && !localDemoAllowed(request,env)) return erro(403,'Use a confirmação pelo WhatsApp.');
   if (metodo === 'POST' && rota === '/api/conta') {
@@ -650,20 +652,21 @@ async function rotearApi(request, env, url, ctx) {
   if (metodo === 'POST' && rota === '/api/login/confirmar') {
     return confirmarCodigo(request, env);
   }
-  if (['GET','POST'].includes(metodo) && rota === '/api/modo-livre/nivel') {
-    return levelProgressApi(request, env);
-  }
-  if (metodo === 'GET' && rota === '/api/progresso') {
-    return consultarProgresso(url, env);
-  }
-  if (metodo === 'POST' && rota === '/api/progresso') {
-    return salvarProgresso(request, env);
-  }
-  if (metodo === 'GET' && rota === '/api/perfil-acessibilidade') {
-    return lerAcessibilidade(url, env);
-  }
-  if (metodo === 'PATCH' && rota === '/api/perfil-acessibilidade') {
-    return salvarAcessibilidade(request, env);
+  if (['/api/modo-livre/nivel','/api/progresso','/api/perfil-acessibilidade'].includes(rota)) {
+    const local = localDemoAllowed(request,env);
+    let owner;
+    if (!local) {
+      if (request.headers.get('origin') && request.headers.get('origin') !== url.origin) return erro(403,'Origem não permitida.');
+      owner = await verifiedSession(request,env);
+      if (!owner) return erro(401,'Confirme seu telefone pelo WhatsApp.');
+      const phone = url.searchParams.get('phone') || request.headers.get('X-Educa-Phone');
+      if (phone && normalizeBrazilianPhone(phone) !== normalizeBrazilianPhone(owner.numero)) return erro(403,'Conta diferente da sessão.');
+    }
+    if (['GET','POST'].includes(metodo) && rota === '/api/modo-livre/nivel') return levelProgressApi(request,env,owner?.id);
+    if (metodo === 'GET' && rota === '/api/progresso') return consultarProgresso(url,env,owner);
+    if (metodo === 'POST' && rota === '/api/progresso') return salvarProgresso(request,env,owner);
+    if (metodo === 'GET' && rota === '/api/perfil-acessibilidade') return lerAcessibilidade(url,env,owner);
+    if (metodo === 'PATCH' && rota === '/api/perfil-acessibilidade') return salvarAcessibilidade(request,env,owner);
   }
 
   return erro(404, 'Recurso não encontrado.');
@@ -751,7 +754,12 @@ async function buscarOuCriarUsuarioOtp(env, { normalizedPhone, localPhone, name 
   ).first();
 
   if (!usuario) {
-    const deletionCode=await registerWithDeletionCredential(env,name,localPhone);
+    let deletionCode;
+    if (env.NODE_ENV === 'development') deletionCode=await registerWithDeletionCredential(env,name,localPhone);
+    else await env.DB.batch([
+      consulta(env,'INSERT INTO usuarios (nome,numero,ultimo_login) VALUES (?,?,CURRENT_TIMESTAMP)',name,localPhone),
+      consulta(env,'INSERT INTO perfil_acessibilidade (usuario_id,tamanho_fonte,narracao_automatica) SELECT id,?,1 FROM usuarios WHERE numero=?','normal',localPhone)
+    ]);
     usuario = await consulta(
       env,
       'SELECT id, nome, numero FROM usuarios WHERE numero = ?',
@@ -775,6 +783,7 @@ function localDemoAllowed(request,env) {
 }
 function whatsappProductionReady(env) {
   if (!env?.DB || typeof env.OTP_HASH_PEPPER!=='string' || env.OTP_HASH_PEPPER.length<32) return false;
+  if (env.PREVIEW_DB_BOOTSTRAP==='true') return false;
   if (env.WHATSAPP_PROVIDER==='evolution') {
     try { const u=new URL(env.EVOLUTION_API_URL); return u.protocol==='https:'&&!u.username&&!u.password&&!u.search&&!u.hash&&typeof env.EVOLUTION_API_KEY==='string'&&env.EVOLUTION_API_KEY.length>=24; }catch{return false;}
   }
@@ -783,8 +792,15 @@ function whatsappProductionReady(env) {
 async function rotearWhatsappAuth(request, env, url) {
   if (request.headers.get('origin') && request.headers.get('origin')!==url.origin) return erro(403,'Origem não permitida.');
   const local=localDemoAllowed(request,env);
+  if (request.method==='POST' && url.pathname==='/auth/whatsapp/logout') {
+    await verifiedSession(request,env,true);
+    const response=responder({ok:true});
+    response.headers.set('Set-Cookie',sessionCookie());
+    return response;
+  }
+  if (!/^application\/json(?:;|$)/i.test(request.headers.get('content-type')||'')) return erro(415,'Use JSON.');
   if (!local && !whatsappProductionReady(env)) return erro(503,'O envio pelo WhatsApp ainda não está disponível. Você pode praticar como convidado.');
-  env=local?env:{...env, NODE_ENV:'production', APP_ENV:'production', OTP_DEV_FALLBACK:'false'};
+  env=local?env:{...env, AUTH_JWT_SECRET:'', NODE_ENV:'production', APP_ENV:'production', OTP_DEV_FALLBACK:'false'};
   const metodo = request.method.toUpperCase();
   const whatsappService = createWhatsappService(env);
 
@@ -794,12 +810,36 @@ async function rotearWhatsappAuth(request, env, url) {
     const store = env?.DB ? createD1OtpStore(env.DB) : memoryOtpStore;
     const resultado = await requestWhatsappOtp({
       phone: dados.phone,
+      purpose: dados.purpose === 'delete' ? 'delete' : 'login',
       requestIp: extrairIpRequisicao(request),
       env,
       whatsappService,
       store
     });
     return responder(resultado.body, resultado.status);
+  }
+
+  if (metodo === 'POST' && url.pathname === '/api/privacidade/excluir') {
+    const dados = await lerDados(request);
+    if (dados.confirm !== true || dados.confirm_again !== true) return erro(400,'Confirme a exclusão duas vezes.');
+    const store = createD1OtpStore(env.DB);
+    const result = await verifyWhatsappOtp({phone:dados.phone,code:dados.code,purpose:'delete',store,env});
+    if (!result.body.ok) return responder(result.body,result.status);
+    const phone = normalizeBrazilianPhone(dados.phone);
+    const localPhone = toLocalBrazilianPhone(phone);
+    await env.DB.prepare(`CREATE TABLE IF NOT EXISTS privacy_requests (id TEXT PRIMARY KEY,phone TEXT NOT NULL,
+      action TEXT NOT NULL,created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,UNIQUE(phone,action))`).run();
+    // Um único lote remove os pedidos, desafios e a conta. As FKs propagam a exclusão a perfis, sessões e XP.
+    const current=await verifiedSession(request,env);
+    const resultBatch = await env.DB.batch([
+      consulta(env,'DELETE FROM privacy_requests WHERE phone IN (?,?)',phone,localPhone),
+      consulta(env,'DELETE FROM otp_codes WHERE phone IN (?,?)',phone,localPhone),
+      consulta(env,'DELETE FROM usuarios WHERE numero IN (?,?)',phone,localPhone)
+    ]);
+    if (!resultBatch[2].meta.changes) return erro(404,'Nenhuma conta vinculada a este telefone.');
+    const response=responder({ok:true,message:'Sua conta e os dados vinculados foram excluídos do banco ativo.'});
+    if (!current || normalizeBrazilianPhone(current.numero)===phone) response.headers.set('Set-Cookie',sessionCookie());
+    return response;
   }
 
   if (metodo === 'POST' && url.pathname === '/auth/whatsapp/verify-code') {
@@ -813,8 +853,15 @@ async function rotearWhatsappAuth(request, env, url) {
       env,
       store,
       findOrCreateUser: (info) => buscarOuCriarUsuarioOtp(env, info),
-      issueSession: (userId) => (env?.DB ? issueLevelSession(env, userId) : undefined)
+      issueSession: (userId) => (env?.DB ? issueLevelSession(env, userId, !local) : undefined)
     });
+    if (!local && resultado.body.ok) {
+      const {level_token, name, phone} = resultado.body;
+      if (!level_token) return erro(503,'Não foi possível abrir a sessão. Solicite outro código.');
+      const response=responder({ok:true,name,phone:toLocalBrazilianPhone(phone),session:true});
+      response.headers.set('Set-Cookie',sessionCookie(level_token));
+      return response;
+    }
     return responder(resultado.body, resultado.status);
   }
 
@@ -832,17 +879,33 @@ async function rotearWhatsappAdmin(request, env, url) {
   }
 
   if(request.headers.get('origin')&&request.headers.get('origin')!==url.origin)return erro(403,'Origem não permitida.');
-  if(!localDemoAllowed(request,env)&&!whatsappProductionReady(env))return erro(503,'Gateway WhatsApp ainda não configurado.');
-  const adminToken = String(env?.WHATSAPP_ADMIN_TOKEN || '').trim();
+  const local = localDemoAllowed(request,env);
+  const adminToken = env.PREVIEW_DB_BOOTSTRAP==='true' ? '' : String(env?.WHATSAPP_ADMIN_TOKEN || '').trim();
   if (!adminToken || (!localDemoAllowed(request,env) && adminToken.length<32)) {
     return erro(503, 'WHATSAPP_ADMIN_TOKEN não configurado no servidor.');
   }
 
   const provided = extrairAdminToken(request);
+  if (!local && env.DB && (!constantTimeEqual(provided,adminToken) || metodo==='POST')) {
+    const action=constantTimeEqual(provided,adminToken)?'operation':'login';
+    const key=await hashOtpCode(action,extrairIpRequisicao(request),adminToken);
+    const window=Math.floor(Date.now()/60000);
+    await env.DB.prepare('CREATE TABLE IF NOT EXISTS whatsapp_limits (k TEXT PRIMARY KEY, period INTEGER, n INTEGER)').run();
+    const hit=await consulta(env,`INSERT INTO whatsapp_limits VALUES(?,?,1)
+      ON CONFLICT(k) DO UPDATE SET n=CASE WHEN period=excluded.period THEN n+1 ELSE 1 END, period=excluded.period RETURNING n`,key,window).first();
+    if (hit.n>8) return erro(429,'Muitas tentativas. Aguarde um minuto.');
+    if (hit.n===1) await consulta(env,'DELETE FROM whatsapp_limits WHERE period<?',window-1).run();
+  }
   if (!constantTimeEqual(provided, adminToken)) {
     return erro(401, 'Senha de administrador inválida.');
   }
 
+  if (!local && !whatsappProductionReady(env)) {
+    if (metodo==='GET' && url.pathname.endsWith('/status')) return responder({
+      ok:true,connected:false,provider:'baileys',status:'desconectado',configured:false,
+      lastError:'Painel autorizado. Configure o gateway HTTPS e os segredos de envio e OTP no Worker.'});
+    return erro(503,'Gateway ainda não configurado.');
+  }
   const whatsappService = createWhatsappService(env);
 
   if (metodo === 'GET' && url.pathname === '/admin/whatsapp-connect/status') {
@@ -850,12 +913,12 @@ async function rotearWhatsappAdmin(request, env, url) {
     return responder(status, 200);
   }
 
-  if (metodo === 'POST' && url.pathname === '/admin/whatsapp-connect/disconnect') {
+  if (metodo === 'POST' && ['/admin/whatsapp-connect/disconnect','/admin/whatsapp-connect/reconnect'].includes(url.pathname)) {
     try {
-      const status = await whatsappService.disconnectSession();
+      const status = await whatsappService.disconnectSession(url.pathname.endsWith('/reconnect'));
       return responder(status, 200);
     } catch (falha) {
-      return erro(502, falha?.message || 'Não foi possível reiniciar a sessão do WhatsApp.');
+      return erro(502, 'Não foi possível reiniciar a sessão do WhatsApp.');
     }
   }
 
@@ -872,7 +935,7 @@ async function rotearWhatsappAdmin(request, env, url) {
         message: 'Mensagem de teste enviada pelo WhatsApp conectado.'
       });
     } catch (falha) {
-      return erro(502, falha?.message || 'Falha ao enviar mensagem de teste.');
+      return erro(502, 'Falha ao enviar mensagem de teste.');
     }
   }
 
@@ -896,7 +959,7 @@ export default {
       try {
         return await rotearWhatsappAuth(request, env, url);
       } catch (falha) {
-        console.error('Educa Auth API:', falha?.message || 'erro desconhecido');
+        console.error('Educa Auth API:', 'falha interna');
         if (falha instanceof SyntaxError) {
           return erro(400, 'JSON inválido.');
         }
@@ -911,7 +974,7 @@ export default {
       try {
         return await rotearWhatsappAdmin(request, env, url);
       } catch (falha) {
-        console.error('Educa WhatsApp Admin:', falha?.message || 'erro desconhecido');
+        console.error('Educa WhatsApp Admin:', 'falha interna');
         if (falha instanceof SyntaxError) {
           return erro(400, 'JSON inválido.');
         }
@@ -950,7 +1013,7 @@ export default {
       }
       return await rotearApi(request, env, url, ctx);
     } catch (falha) {
-      console.error('Educa API:', falha?.message || 'erro desconhecido');
+      console.error('Educa API:', 'falha interna');
       if (falha instanceof SyntaxError) {
         return erro(400, 'JSON inválido.');
       }

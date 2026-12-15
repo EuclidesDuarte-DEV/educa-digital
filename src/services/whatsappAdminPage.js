@@ -9,6 +9,7 @@ export function renderWhatsappConnectPage({ basePath = '/admin/whatsapp-connect'
   <meta name="robots" content="noindex, nofollow">
   <title>Conectar WhatsApp — Educa+ Digital</title>
   <style>
+    [hidden]{display:none!important}
     :root {
       --bg: #eef4fb;
       --surface: #ffffff;
@@ -433,7 +434,7 @@ export function renderWhatsappConnectPage({ basePath = '/admin/whatsapp-connect'
           <li><b>3</b><span>Aponte a câmera para o <strong>QR Code</strong> acima. Esta tela atualiza automaticamente assim que conectar.</span></li>
         </ol>
 
-        <button id="regenQrBtn" class="btn btn-secondary" type="button">Gerar novo QR Code / Reiniciar sessão</button>
+        <button id="regenQrBtn" class="btn btn-secondary" type="button">Reconectar ou atualizar QR Code</button>
       </div>
 
       <div id="connectedPanel" class="connected-box" hidden>
@@ -549,6 +550,12 @@ export function renderWhatsappConnectPage({ basePath = '/admin/whatsapp-connect'
       function lockPanel(message) {
         stopPolling();
         setToken('');
+        adminTokenInput.value='';
+        adminTokenInput.type='password';
+        qrImage.removeAttribute('src');
+        qrImage.hidden=true;
+        connectedPhone.textContent='—';
+        testPhoneInput.value='';
         dashboardSection.hidden = true;
         authSection.hidden = false;
         showAlert(authAlert, message || '', 'error');
@@ -577,22 +584,25 @@ export function renderWhatsappConnectPage({ basePath = '/admin/whatsapp-connect'
         statusText.textContent = labelMap[status] || status;
 
         if (connected) {
+          qrImage.removeAttribute('src');
           connectedPanel.hidden = false;
           qrPanel.hidden = true;
           connectedPhone.textContent = formatPhoneDisplay(data.phone);
         } else {
           connectedPanel.hidden = true;
-          qrPanel.hidden = false;
+          qrPanel.hidden = data.configured===false;
+          if(data.configured===false)qrImage.removeAttribute('src');
           if (data.qrDataUrl) {
             qrImage.src = data.qrDataUrl;
             qrImage.hidden = false;
             qrPlaceholder.hidden = true;
           } else {
+            qrImage.removeAttribute('src');
             qrImage.hidden = true;
             qrPlaceholder.hidden = false;
             qrPlaceholder.textContent = status === 'conectando'
               ? 'Conectando ao WhatsApp... Aguarde um instante.'
-              : 'Preparando novo QR Code... Se demorar, clique em "Gerar novo QR Code".';
+              : 'Preparando o QR Code. Se demorar, tente reconectar.';
           }
         }
 
@@ -624,7 +634,9 @@ export function renderWhatsappConnectPage({ basePath = '/admin/whatsapp-connect'
         try {
           if (!silent) showAlert(dashboardAlert, '');
           const { response, payload } = await apiFetch('/status', { method: 'GET' });
+          if (!getToken()) return false;
           if (!response.ok) {
+            showAlert(authAlert, payload.message || 'Acesso indisponível.', 'error');
             showAlert(dashboardAlert, payload.message || 'Não foi possível consultar o status.', 'error');
             return false;
           }
@@ -648,16 +660,16 @@ export function renderWhatsappConnectPage({ basePath = '/admin/whatsapp-connect'
 
         disconnectBtn.disabled = true;
         regenQrBtn.disabled = true;
-        showAlert(dashboardAlert, 'Limpando sessão atual e gerando novo QR Code...', 'info');
+        showAlert(dashboardAlert, 'Atualizando a conexão…', 'info');
 
         try {
-          const { response, payload } = await apiFetch('/disconnect', { method: 'POST', body: '{}' });
+          const { response, payload } = await apiFetch(confirmRequired ? '/disconnect' : '/reconnect', { method: 'POST', body: '{}' });
           if (!response.ok) {
             showAlert(dashboardAlert, payload.message || 'Não foi possível reiniciar a sessão.', 'error');
             return;
           }
           renderStatus(payload);
-          showAlert(dashboardAlert, 'Sessão limpa. Escaneie o novo QR Code com o celular desejado.', 'success');
+          showAlert(dashboardAlert, 'Conexão atualizada. Se aparecer um QR Code, escaneie com o celular autorizado.', 'success');
         } catch (error) {
           showAlert(dashboardAlert, error.message || 'Erro ao reiniciar a sessão.', 'error');
         } finally {
@@ -666,6 +678,14 @@ export function renderWhatsappConnectPage({ basePath = '/admin/whatsapp-connect'
         }
       }
 
+      window.addEventListener('pagehide',()=>lockPanel(''));
+      let expiry;
+      function refreshExpiry(){
+        clearTimeout(expiry);
+        expiry=setTimeout(()=>lockPanel('Sessão encerrada por inatividade.'), 10*60*1000);
+      }
+      document.addEventListener('pointerdown',refreshExpiry);
+      document.addEventListener('keydown',refreshExpiry);
       toggleSecretBtn.addEventListener('click', () => {
         const hidden = adminTokenInput.type === 'password';
         adminTokenInput.type = hidden ? 'text' : 'password';
@@ -682,6 +702,7 @@ export function renderWhatsappConnectPage({ basePath = '/admin/whatsapp-connect'
         unlockBtn.disabled = true;
         unlockBtn.textContent = 'Entrando...';
         showAlert(authAlert, '');
+        refreshExpiry();
         setToken(token);
         const ok = await loadStatus({ silent: false });
         unlockBtn.disabled = false;

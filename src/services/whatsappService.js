@@ -31,7 +31,7 @@ export function createWhatsappService(env = {}, { fetchImpl = fetch, logger = co
       signal: AbortSignal.timeout(12000)
     });
     const payload = await response.json().catch(() => ({}));
-    if (!response.ok) {
+    if (!response.ok || payload.ok !== true) {
       throw new Error(payload.message || `Falha no gateway Baileys (HTTP ${response.status}).`);
     }
     return { delivered: true, delivery: 'baileys', providerResponse: payload };
@@ -73,9 +73,9 @@ export function createWhatsappService(env = {}, { fetchImpl = fetch, logger = co
     return sendViaBaileys(phone, text);
   }
 
-  async function sendOtpCode({ phone, code, expiresInMinutes = 5 }) {
+  async function sendOtpCode({ phone, code, purpose, expiresInMinutes = 5 }) {
     const text =
-      `Educa+ Digital: seu código de acesso é *${code}*. ` +
+      `Educa+ Digital: seu código para ${purpose === 'delete' ? 'EXCLUIR DEFINITIVAMENTE sua conta' : 'entrar'} é *${code}*. ` +
       `Ele expira em ${expiresInMinutes} minutos. Por segurança, nunca compartilhe este código.`;
 
     if (devMode && (devFallbackEnabled || provider === 'console')) {
@@ -173,10 +173,10 @@ export function createWhatsappService(env = {}, { fetchImpl = fetch, logger = co
           connected: false,
           phone: null,
           qrDataUrl: null,
-          lastError: payload.message || `Gateway retornou HTTP ${response.status}.`
+          lastError: `Gateway retornou HTTP ${response.status}.`
         };
       }
-      return { ok: true, provider: 'baileys', ...payload };
+      return publicStatus(payload);
     } catch (error) {
       return {
         ok: false,
@@ -185,12 +185,20 @@ export function createWhatsappService(env = {}, { fetchImpl = fetch, logger = co
         connected: false,
         phone: null,
         qrDataUrl: null,
-        lastError: `Serviço Baileys offline em ${gatewayUrl}. Inicie com "npm run whatsapp". (${error.message})`
+        lastError: 'Gateway indisponível. Confira a conexão HTTPS e o serviço na nuvem.'
       };
     }
   }
 
-  async function disconnectSession() {
+  function publicStatus(payload) {
+    const connected = payload.connected === true;
+    return {ok:payload.ok === true, provider:'baileys', connected,
+      status:connected ? 'conectado' : (['conectando','aguardando_qr'].includes(payload.status) ? payload.status : 'desconectado'),
+      phone:connected && /^\d{8,15}$/.test(payload.phone) ? payload.phone : null,
+      qrDataUrl:!connected && /^data:image\/png;base64,[A-Za-z0-9+/=]{1,100000}$/.test(payload.qrDataUrl) ? payload.qrDataUrl : null,
+      lastError:payload.lastError ? 'Conexão interrompida. Confira a sessão ou reconecte o dispositivo.' : null};
+  }
+  async function disconnectSession(reconnect = false) {
     if (provider === 'console') {
       return {
         ok: true,
@@ -229,7 +237,7 @@ export function createWhatsappService(env = {}, { fetchImpl = fetch, logger = co
       };
     }
 
-    const response = await fetchImpl(`${gatewayUrl}/internal/disconnect`, {
+    const response = await fetchImpl(`${gatewayUrl}/internal/${reconnect ? 'reconnect' : 'disconnect'}`, {
       method: 'POST',
       headers: buildGatewayHeaders(gatewayToken, true),
       body: '{}',
@@ -240,7 +248,7 @@ export function createWhatsappService(env = {}, { fetchImpl = fetch, logger = co
     if (!response.ok) {
       throw new Error(payload.message || `Falha ao reiniciar sessão Baileys (HTTP ${response.status}).`);
     }
-    return { ok: true, provider: 'baileys', ...payload };
+    return publicStatus(payload);
   }
 
   async function sendTestMessage(phone) {

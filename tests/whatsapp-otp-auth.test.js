@@ -308,7 +308,8 @@ test('verify-code valida expiração (5 min), bloqueio após 5 erros e consumo �
     assert.equal(afterLock.status, 400);
 
     // 3. Sucesso e uso único
-    now += 30;
+    assert.equal((await requestWhatsappOtp({phone:'65999992222',requestIp:'10.0.0.1',env:{},whatsappService,store,nowSeconds:()=>now+30})).status,429);
+    now += 61;
     await requestWhatsappOtp({
       phone: '65999992222',
       requestIp: '10.0.0.1',
@@ -670,9 +671,9 @@ test('ensureWhatsappEnv gera e sincroniza .env e .dev.vars preservando senhas cu
     });
     assert.equal(first.changed, true);
     assert.equal(first.generatedAdminToken, true);
-    assert.match(first.values.WHATSAPP_GATEWAY_TOKEN, /^[a-f0-9]{48}$/);
-    assert.match(first.values.OTP_HASH_PEPPER, /^[a-f0-9]{48}$/);
-    assert.match(first.values.WHATSAPP_ADMIN_TOKEN, /^educa-[a-f0-9]{48}$/);
+    assert.match(first.values.WHATSAPP_GATEWAY_TOKEN, /^[a-f0-9]{64}$/);
+    assert.match(first.values.OTP_HASH_PEPPER, /^[a-f0-9]{64}$/);
+    assert.match(first.values.WHATSAPP_ADMIN_TOKEN, /^educa-[a-f0-9]{64}$/);
 
     const envText = readFileSync(join(tempRoot, '.env'), 'utf8');
     const devVarsText = readFileSync(join(tempRoot, '.dev.vars'), 'utf8');
@@ -735,4 +736,129 @@ test('Worker público sem segredos não aceita OTP de console nem login demonstr
  assert.equal((await worker.fetch(req('/auth/whatsapp/request-code',{phone:'65999990000'}),env)).status,503);
  assert.equal((await worker.fetch(req('/api/login/codigo',{phone:'65999990000'}),env)).status,403);
  }finally{db.close();}
+});
+
+test('Worker público com gateway de teste: cookie, conta antiga, isolamento, reenvio e exclusão por finalidade',async t=>{
+  const random=()=>crypto.randomBytes(32).toString('hex');
+  const admin=random(), gateway=random(), pepper=random();
+  const {db,env}=createWorkerClient({NODE_ENV:'production',WHATSAPP_PROVIDER:'baileys',
+    WHATSAPP_ADMIN_TOKEN:admin,WHATSAPP_GATEWAY_TOKEN:gateway,WHATSAPP_GATEWAY_URL:'https://gateway.example',
+    OTP_HASH_PEPPER:pepper});
+  t.after(()=>db.close());
+  const sent=new Map();
+  t.mock.method(globalThis,'fetch',async(url,init)=>{
+    assert.equal(init.redirect,'error');
+    assert.equal(init.headers.Authorization,'Bearer '+gateway);
+    if(url.endsWith('/send')){
+      const {phone,message}=JSON.parse(init.body);
+      sent.set(phone.slice(2),message.match(/\*(\d{6})\*/)?.[1]);
+    }
+    return Response.json({ok:true,connected:false,token:gateway,debug:pepper,lastError:admin});
+  });
+  const a='65900000001', b='65900000002';
+  db.prepare('INSERT INTO usuarios(nome,numero) VALUES(?,?)').run('Antiga',b);
+  async function call(path,body,cookie='',method=body?'POST':'GET',headers={}){
+    const req=new Request('https://educa.example'+path,{method,headers:{cookie,'CF-Connecting-IP':body?.phone===b?'192.0.2.2':'192.0.2.1',
+      'Content-Type':'application/json',...headers},body:body?JSON.stringify(body):undefined});
+    const res=await worker.fetch(req,env);
+    const raw=await res.text();
+    assert.ok(![gateway,admin,pepper].some(value=>raw.includes(value)));
+    const data=JSON.parse(raw);
+    for(const key of ['level_token','access_token','deletion_code','demo_code','code'])assert.equal(data[key],undefined);
+    return {status:res.status,data,cookie:res.headers.get('set-cookie')};
+  }
+  const request=(phone,purpose)=>call('/auth/whatsapp/request-code',{phone,purpose});
+  const verify=phone=>call('/auth/whatsapp/verify-code',{phone,code:sent.get(phone)});
+  const age=()=>db.exec('UPDATE otp_codes SET created_at=created_at-65');
+  const erase=(phone,confirm_again=true)=>call('/api/privacidade/excluir',{phone,code:sent.get(phone),confirm:true,confirm_again});
+  const panel='/admin/whatsapp-connect/status';
+  assert.equal((await call(panel)).status,401);
+  const authorized=()=>call(panel,null,'','GET',{'X-Admin-Token':admin});
+  assert.equal((await authorized()).status,200);
+  assert.equal((await call('/api/progresso?phone='+a)).status,401);
+  assert.equal((await request(a)).status,200);
+  assert.equal((await request(a)).status,429);
+  assert.equal((await erase(a)).status,400);
+  const first=await verify(a);
+  assert.equal(first.status,200);
+  assert.match(first.cookie,/HttpOnly; Secure; SameSite=Strict/);
+  assert.equal((await verify(a)).status,400);
+  const cookie=first.cookie.split(';')[0];
+  assert.equal((await request(b)).status,200);
+  const legacy=await verify(b);
+  assert.equal(legacy.data.name,'Antiga');
+  const other=legacy.cookie.split(';')[0];
+  const event={phone:a,activity_code:'pix-key',event:'complete'};
+  assert.equal((await call('/api/progresso',event,other)).status,403);
+  assert.equal((await call('/api/progresso',event,cookie)).status,200);
+  const prefs={phone:a,tamanho_fonte:'extra_grande',alto_contraste:true,narracao_automatica:true};
+  assert.equal((await call('/api/perfil-acessibilidade',prefs,other,'PATCH')).status,403);
+  assert.equal((await call('/api/perfil-acessibilidade',prefs,cookie,'PATCH')).status,200);
+  assert.equal((await call('/api/perfil-acessibilidade?phone='+a,null,other)).status,403);
+  age();
+  await request(a);
+  const again=(await verify(a)).cookie.split(';')[0];
+  assert.equal((await call('/api/progresso',null,again)).data.atividades[0].concluido,1);
+  assert.equal((await call('/api/perfil-acessibilidade',null,again)).data.perfil.alto_contraste,1);
+  assert.equal((await call('/api/modo-livre/nivel',{eventId:'demo-ficticio-123',outcome:'safe'},again)).data.xp,20);
+  age();
+  assert.equal((await request(a,'delete')).status,200);
+  assert.equal((await verify(a)).status,400);
+  assert.equal((await erase(a,false)).status,400);
+  assert.equal((await erase(a)).status,200);
+  assert.equal((await erase(a)).status,400);
+  for(const c of [cookie,again])assert.equal((await call('/api/progresso',null,c)).status,401);
+  for(const table of ['progresso','modo_livre_xp','modo_livre_xp_events','perfil_acessibilidade'])assert.equal(db.prepare('SELECT COUNT(*) n FROM '+table).get().n,0);
+  assert.equal((await call('/api/progresso',null,other)).status,200);
+  assert.equal(db.prepare('SELECT numero FROM usuarios').get().numero,b);
+  assert.equal((await request(b,'delete')).status,200);
+  assert.equal((await erase(b)).status,200);
+  assert.equal(db.prepare('SELECT COUNT(*) n FROM usuarios').get().n,0);
+  delete env.WHATSAPP_GATEWAY_URL;
+  assert.equal((await authorized()).data.configured,false);
+});
+
+test('Gateway preserva chaves Signal cifradas após fechar e rejeita chave errada',async()=>{
+  const {openSecureState}=await import('../services/whatsappService/secureState.js');
+  const dir=mkdtempSync(join(tmpdir(),'educa-session-')), file=join(dir,'session.sqlite');
+  const key=crypto.randomBytes(32).toString('hex');
+  try {
+    const session=openSecureState(file,key);
+    session.state.creds.me={id:'usuario-ficticio'};
+    await session.saveCreds();
+    await session.state.keys.set({session:{amostra:Buffer.from('material-ficticio')}});
+    session.close();
+    const saved=readFileSync(file);
+    assert.ok(!saved.includes('usuario-ficticio') && !saved.includes('material-ficticio'));
+    assert.throws(()=>openSecureState(file,crypto.randomBytes(32).toString('hex')));
+    const resumed=openSecureState(file,key);
+    assert.equal(resumed.state.creds.me.id,'usuario-ficticio');
+    assert.equal((await resumed.state.keys.get('session',['amostra'])).amostra.toString(),'material-ficticio');
+    resumed.close();
+  } finally { rmSync(dir,{recursive:true,force:true}); }
+});
+
+test('Reconectar mantém a sessão e descarta eventos de um socket antigo',async()=>{
+  const {BaileysManager}=await import('../services/whatsappService/baileysManager.js');
+  const {EventEmitter}=await import('node:events');
+  const dir=mkdtempSync(join(tmpdir(),'educa-reconnect-'));
+  const sockets=[];
+  const manager=new BaileysManager({sessionDir:dir,sessionKey:crypto.randomBytes(32).toString('hex'),
+    socketFactory:({auth})=>{
+      const socket={auth,ev:new EventEmitter(),end(){},user:{id:'5565000000000:1@s.whatsapp.net'}};
+      sockets.push(socket);return socket;
+    }});
+  try {
+    await manager.connect();
+    sockets[0].ev.emit('connection.update',{connection:'open'});
+    assert.ok(manager.getStatus().connected);
+    sockets[0].ev.emit('connection.update',{connection:'close'});
+    assert.ok(manager.reconnectTimer);
+    await manager.reconnect();
+    assert.equal(sockets[0].auth.creds.registrationId,sockets[1].auth.creds.registrationId);
+    sockets[0].ev.emit('connection.update',{connection:'open'});
+    assert.equal(manager.getStatus().connected,false);
+    sockets[1].ev.emit('connection.update',{connection:'open'});
+    assert.ok(manager.getStatus().connected);
+  }finally{clearTimeout(manager.reconnectTimer);manager.storage?.close();rmSync(dir,{recursive:true,force:true});}
 });

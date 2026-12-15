@@ -1,4 +1,5 @@
 import { mkdirSync, rmSync } from 'node:fs';
+import { openSecureState } from './secureState.js';
 import { resolve } from 'node:path';
 import * as baileys from '@whiskeysockets/baileys';
 import pino from 'pino';
@@ -8,14 +9,17 @@ const makeWASocket = baileys.makeWASocket || baileys.default;
 const {
   useMultiFileAuthState,
   DisconnectReason,
-  fetchLatestBaileysVersion,
   Browsers
 } = baileys;
 
 export class BaileysManager {
-  constructor({ sessionDir = './whatsapp-session', loggerLevel = 'silent' } = {}) {
+  constructor({ sessionDir = './whatsapp-session', sessionKey, socketFactory = makeWASocket } = {}) {
     this.sessionDir = resolve(sessionDir);
-    this.logger = pino({ level: loggerLevel });
+    this.logger = pino({ level: 'silent' });
+    this.sessionKey = sessionKey;
+    this.socketFactory = socketFactory;
+    this.retries = 0;
+    this.storage = null;
     this.sock = null;
     this.reconnectTimer = null;
     this.connectPromise = null;
@@ -35,9 +39,31 @@ export class BaileysManager {
     return { ...this.state };
   }
 
+  scheduleRetry() {
+    clearTimeout(this.reconnectTimer);
+    const delay = Math.min(60000, 1000 * (2 ** Math.min(6,this.retries++))) + Math.random()*500;
+    this.reconnectTimer = setTimeout(() => void this.connect().catch(()=>{}), delay);
+  }
+
+  async reconnect() {
+    if(this.resetPromise)return this.resetPromise;
+    if(!this.connectPromise){
+      const old=this.sock;
+      this.sock=null;
+      old?.end?.();
+    }
+    await this.connect();
+    return this.getStatus();
+  }
+
   async connect() {
     if (this.connectPromise) return this.connectPromise;
-    this.connectPromise = this.#startSocket().finally(() => {
+    this.connectPromise = this.#startSocket().catch(error=>{
+      this.state.status='desconectado';
+      this.state.lastError='Falha ao iniciar a sessão. Tentando reconectar.';
+      this.scheduleRetry();
+      throw error;
+    }).finally(() => {
       this.connectPromise = null;
     });
     return this.connectPromise;
@@ -49,22 +75,22 @@ export class BaileysManager {
       this.reconnectTimer = null;
     }
 
-    mkdirSync(this.sessionDir, { recursive: true });
+    mkdirSync(this.sessionDir, { recursive: true, mode:0o700 });
+    this.state.qrDataUrl=null;
+    this.state.qrUpdatedAt=null;
     this.state.status = 'conectando';
     this.state.connected = false;
     this.state.lastError = null;
 
-    const { state, saveCreds } = await useMultiFileAuthState(this.sessionDir);
-    let version;
-    try {
-      const versionInfo = await fetchLatestBaileysVersion();
-      version = versionInfo?.version;
-    } catch {
-      version = undefined;
-    }
-
-    const sock = makeWASocket({
-      ...(version ? { version } : {}),
+    this.storage?.close?.();
+    this.storage = null;
+    this.storage = this.sessionKey
+      ? openSecureState(resolve(this.sessionDir,'session.sqlite'),this.sessionKey)
+      : await useMultiFileAuthState(this.sessionDir);
+    const { state, saveCreds } = this.storage;
+    const sock = this.socketFactory({
+      connectTimeoutMs: 20000,
+      defaultQueryTimeoutMs: 10000,
       auth: state,
       logger: this.logger,
       printQRInTerminal: false,
@@ -74,7 +100,14 @@ export class BaileysManager {
     });
 
     this.sock = sock;
-    sock.ev.on('creds.update', saveCreds);
+    sock.ev.on('creds.update', async () => {
+      if(this.sock!==sock)return;
+      try { await saveCreds(); }
+      catch {
+        this.state.lastError='Erro ao salvar a sessão.';
+        sock.end?.(Error('Falha de persistência'));
+      }
+    });
 
     sock.ev.on('connection.update', async (update) => {
       if (this.sock !== sock) return;
@@ -83,6 +116,7 @@ export class BaileysManager {
       if (qr) {
         try {
           const qrDataUrl = await QRCode.toDataURL(qr, { width: 320, margin: 2 });
+          if(this.sock!==sock || this.state.connected)return;
           this.state.status = 'aguardando_qr';
           this.state.connected = false;
           this.state.phone = null;
@@ -90,11 +124,12 @@ export class BaileysManager {
           this.state.qrUpdatedAt = new Date().toISOString();
           this.state.lastError = null;
         } catch (error) {
-          this.state.lastError = `Falha ao gerar QR Code: ${error.message}`;
+          this.state.lastError = 'Falha ao gerar QR Code.';
         }
       }
 
       if (connection === 'open') {
+        this.retries=0;
         const rawJid = sock.user?.id || '';
         const phoneDigits = rawJid.split(':')[0].split('@')[0].replace(/\D/g, '') || null;
         this.state.status = 'conectado';
@@ -115,18 +150,19 @@ export class BaileysManager {
         this.state.phone = null;
         this.state.status = 'desconectado';
 
+        this.sock=null;
+        this.state.qrDataUrl=null;
+        this.state.qrUpdatedAt=null;
         if (loggedOut) {
+          this.storage?.close?.();
+          this.storage=null;
           this.state.qrDataUrl = null;
           this.state.lastError = 'Sessão desconectada pelo celular. Gerando novo QR Code...';
           rmSync(this.sessionDir, { recursive: true, force: true });
-          this.reconnectTimer = setTimeout(() => {
-            void this.connect();
-          }, 800);
+          this.scheduleRetry();
         } else {
           this.state.lastError = 'Conexão temporariamente interrompida. Reconectando...';
-          this.reconnectTimer = setTimeout(() => {
-            void this.connect();
-          }, 3000);
+          this.scheduleRetry();
         }
       }
     });
@@ -155,7 +191,8 @@ export class BaileysManager {
       }
     }
 
-    await this.sock.sendMessage(jid, { text: String(text || '') });
+    const result=await this.sock.sendMessage(jid, { text: String(text || '') });
+    if(!result?.key?.id)throw Error('Envio não confirmado.');
     return { jid };
   }
 
@@ -163,6 +200,7 @@ export class BaileysManager {
     if (this.resetPromise) return this.resetPromise;
 
     this.resetPromise = (async () => {
+      if(this.connectPromise)await this.connectPromise;
       this.isResetting = true;
       if (this.reconnectTimer) {
         clearTimeout(this.reconnectTimer);
@@ -185,6 +223,8 @@ export class BaileysManager {
         }
       }
 
+      this.storage?.close?.();
+      this.storage=null;
       rmSync(this.sessionDir, { recursive: true, force: true });
       this.state = {
         status: 'conectando',
