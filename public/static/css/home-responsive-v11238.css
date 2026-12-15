@@ -111,14 +111,8 @@ html:not(.educa-fullscreen-active) body.home-training-page:not(.prototype-focus)
   overflow:visible!important;
  }
  html:not(.educa-fullscreen-active) body.home-training-page:not(.prototype-focus) #inicio .phone-preview-wrap #phoneHardware{
-  --home-phone-available:calc(100dvh - var(--home-header-height,74px) - var(--home-preview-extras,52px) - 40px);
-  width:min(410px,100%,max(270px,calc(var(--home-phone-available) * .4568528)))!important;
-  height:clamp(390px,var(--home-phone-available),897px)!important;
-  max-height:none!important;aspect-ratio:auto!important;
- }
- /* Somente o launcher inicial usa a moldura original alta. As telas de
-    atividades e conclusão conservam a geometria ajustada à janela. */
- html:not(.educa-fullscreen-active) body.home-training-page:not(.prototype-focus) #inicio .phone-preview-wrap #phoneHardware:has(#homeView.is-active){
+  /* Moldura e vidro conservam a geometria inicial em todo o pré-teste.
+     As etapas podem ocupar mais espaço na página, nunca reduzir o aparelho. */
   width:min(100%,clamp(390px,27vw,430px))!important;
   height:auto!important;max-height:none!important;aspect-ratio:9/19.7!important;
  }
@@ -136,7 +130,7 @@ html:not(.educa-fullscreen-active) body.home-training-page:not(.prototype-focus)
   overflow:visible!important;
  }
  html:not(.educa-fullscreen-active) body.home-training-page:not(.prototype-focus) #inicio .phone-preview-wrap #phoneHardware{
-  width:min(360px,100%,calc(100vw - 32px))!important;max-height:none!important;
+  width:min(390px,100%,calc(100vw - 32px))!important;max-height:none!important;
  }
 }
 /* Cabeçalho externo também acompanha a preferência sem truncar rótulos. */
@@ -310,12 +304,6 @@ html:not(.educa-fullscreen-active) body.home-training-page:not(.prototype-focus)
 html:is(.a11y-text-large,.a11y-text-extra):not(.educa-fullscreen-active) body.home-training-page:not(.prototype-focus) #inicio #homeView .launcher-grid{
  grid-template-columns:repeat(3,minmax(0,1fr))!important;
  gap:10px 6px!important;margin-top:58px!important;
-}
-@media(max-width:900px){
- html:not(.educa-fullscreen-active) body.home-training-page:not(.prototype-focus) #inicio .phone-preview-wrap #phoneHardware:has(#homeView.is-active){
-  width:min(390px,100%,calc(100vw - 32px))!important;
-  height:auto!important;aspect-ratio:9/19.7!important;
- }
 }
 @media(min-width:901px){
  html:not(.educa-fullscreen-active) body.home-training-page:not(.prototype-focus) #inicio .phone-preview-wrap{
