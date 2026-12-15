@@ -634,7 +634,7 @@ async function rotearApi(request, env, url, ctx) {
     return responder({ok:true,projeto:'Educa+ Digital',conversa:env?.AI?.run?'workers-ai':'aguardando-binding-ai',voz_neural_online:liaConfigured(env)&&liaPublicVoice(env),voz_alternativa:'voz-feminina-pt-br-do-navegador',precisa_cmd:false});
   }
   if (metodo === 'GET' && rota === '/api/saude') {
-    return responder({ ok: true, servico: 'Educa+ Digital Cloudflare', release:'whatsapp-otp-1', version:env.VERSION?.id });
+    return responder({ ok: true, servico: 'Educa+ Digital Cloudflare', release:'whatsapp-otp-2', version:env.VERSION?.id });
   }
   if (metodo === 'GET' && rota === '/api/estrutura') {
     return responder({ ok: true, modulos: MODULOS });
@@ -792,6 +792,12 @@ function whatsappProductionReady(env) {
 async function rotearWhatsappAuth(request, env, url) {
   if (request.headers.get('origin') && request.headers.get('origin')!==url.origin) return erro(403,'Origem não permitida.');
   const local=localDemoAllowed(request,env);
+  if (request.method==='GET' && url.pathname==='/auth/whatsapp/session') {
+    if (!env?.DB || env.PREVIEW_DB_BOOTSTRAP==='true') return erro(401,'Entre na sua conta pelo WhatsApp.');
+    const owner=await verifiedSession(request,env);
+    if (!owner) return erro(401,'Entre na sua conta pelo WhatsApp.');
+    return responder({ok:true,phone:toLocalBrazilianPhone(normalizeBrazilianPhone(owner.numero))});
+  }
   if (request.method==='POST' && url.pathname==='/auth/whatsapp/logout') {
     await verifiedSession(request,env,true);
     const response=responder({ok:true});
@@ -806,6 +812,11 @@ async function rotearWhatsappAuth(request, env, url) {
 
   if (metodo === 'POST' && url.pathname === '/auth/whatsapp/request-code') {
     const dados = await lerDados(request);
+    if (dados.purpose==='delete') {
+      const owner=env?.DB ? await verifiedSession(request,env) : null;
+      if (!owner) return erro(401,'Entre na sua conta antes de solicitar a exclusão.');
+      if (normalizeBrazilianPhone(dados.phone)!==normalizeBrazilianPhone(owner.numero)) return erro(403,'A exclusão só pode ser solicitada para a sua própria conta.');
+    }
     if (env?.DB) await garantirBancoDeTeste(env);
     const store = env?.DB ? createD1OtpStore(env.DB) : memoryOtpStore;
     const resultado = await requestWhatsappOtp({
@@ -821,6 +832,9 @@ async function rotearWhatsappAuth(request, env, url) {
 
   if (metodo === 'POST' && url.pathname === '/api/privacidade/excluir') {
     const dados = await lerDados(request);
+    const current=env?.DB ? await verifiedSession(request,env) : null;
+    if (!current) return erro(401,'Entre na sua conta antes de excluir.');
+    if (normalizeBrazilianPhone(dados.phone)!==normalizeBrazilianPhone(current.numero)) return erro(403,'Você só pode excluir a sua própria conta.');
     if (dados.confirm !== true || dados.confirm_again !== true) return erro(400,'Confirme a exclusão duas vezes.');
     const store = createD1OtpStore(env.DB);
     const result = await verifyWhatsappOtp({phone:dados.phone,code:dados.code,purpose:'delete',store,env});
@@ -830,15 +844,14 @@ async function rotearWhatsappAuth(request, env, url) {
     await env.DB.prepare(`CREATE TABLE IF NOT EXISTS privacy_requests (id TEXT PRIMARY KEY,phone TEXT NOT NULL,
       action TEXT NOT NULL,created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,UNIQUE(phone,action))`).run();
     // Um único lote remove os pedidos, desafios e a conta. As FKs propagam a exclusão a perfis, sessões e XP.
-    const current=await verifiedSession(request,env);
     const resultBatch = await env.DB.batch([
       consulta(env,'DELETE FROM privacy_requests WHERE phone IN (?,?)',phone,localPhone),
       consulta(env,'DELETE FROM otp_codes WHERE phone IN (?,?)',phone,localPhone),
-      consulta(env,'DELETE FROM usuarios WHERE numero IN (?,?)',phone,localPhone)
+      consulta(env,'DELETE FROM usuarios WHERE id=? AND numero IN (?,?)',current.id,phone,localPhone)
     ]);
     if (!resultBatch[2].meta.changes) return erro(404,'Nenhuma conta vinculada a este telefone.');
     const response=responder({ok:true,message:'Sua conta e os dados vinculados foram excluídos do banco ativo.'});
-    if (!current || normalizeBrazilianPhone(current.numero)===phone) response.headers.set('Set-Cookie',sessionCookie());
+    response.headers.set('Set-Cookie',sessionCookie());
     return response;
   }
 
