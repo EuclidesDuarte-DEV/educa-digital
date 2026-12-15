@@ -27,7 +27,7 @@ try {
     await page.route('**/auth/whatsapp/verify-code',async route=>{
       const data=route.request().postDataJSON();
       calls.push({endpoint:'verify-code',phone:data.phone,code:data.code});
-      return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({ok:true,name:'Participante',phone:'55'+phone})});
+      return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({ok:true,name:'Participante',phone,session:true})});
     });
     await page.route('**/api/progresso*',route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({ok:true,atividades:[]})}));
     try {
@@ -52,7 +52,7 @@ try {
       });
       assert.equal(dims.inputs,1,cfg.width+': número de campos');
       assert.equal(dims.submit,1,cfg.width+': número de botões principais');
-      assert.deepEqual(dims.buttons.sort(),['closeStartModal','quickSaveBtn'],cfg.width+': botões extras');
+      assert.deepEqual(dims.buttons.sort(),['closeStartModal','quickSaveBtn','startModalGuestBtn'],cfg.width+': botões extras');
       assert.equal(dims.heading,'Digite seu celular',cfg.width+': texto do título');
       assert.equal(dims.alt,false,cfg.width+': escolhas antigas no modal');
       assert.ok(dims.left>=0 && dims.right<=cfg.width+1,cfg.width+': modal fora da viewport');

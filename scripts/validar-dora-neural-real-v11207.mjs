@@ -54,7 +54,6 @@ try {
  app.on('framenavigated',frame=>{if(frame===app.mainFrame())nav++;});
  app.on('request',r=>{if(r.url().includes('/api/lia-model/'))heavyCalls++;});
  app.on('request',r=>{if(r.url().includes('/api/lia/voz-web/speak'))webPaidCalls++;});
- await app.addInitScript(() => localStorage.setItem('educaRememberedUser', JSON.stringify({name:'Participante',phone:'65900000001',levelToken:'a'.repeat(64)})));
   await app.goto(root+'/html/',{waitUntil:'domcontentloaded',timeout:40000});
  await app.waitForFunction(()=>window.EducaVideoCall&&document.documentElement.dataset.educaPlatform==='web',{timeout:15000});
  const active=await app.evaluate(()=>{
@@ -69,7 +68,7 @@ try {
  assert.ok(!active.options.some(o=>o.value==='feminina'||/Roberta|ElevenLabs/i.test(o.label)),'A Roberta não pode mais estar no menu Web');
  assert.ok(active.freeAvailable);
  // Teste de ponta a ponta: tocar áudio neural de verdade no fluxo da chamada.
- await app.evaluate(()=>{window.EducaFreeView.isTraining=()=>true;window.EducaFreeMode.start();window.EducaVideoCall.incoming();});
+ await app.evaluate(()=>{document.getElementById('startGuestBtn').click();if(!window.EducaFreeView.isGuestTraining())throw Error('Modo convidado indisponível');window.EducaFreeMode.start();window.EducaVideoCall.incoming();});
  await app.locator('#freeVideoAnswer').click({timeout:10000});
  await app.waitForFunction(()=>{
   const state=document.querySelector('#freeVideoState')?.textContent||'';
@@ -92,10 +91,9 @@ try {
   phone.on('framenavigated',frame=>{if(frame===phone.mainFrame())navigations++;});
   phone.on('crash',()=>{crashes++;});
   context.on('request',r=>{if(/\.jsep\.|ort\.webgpu|\/api\/lia-model\//.test(r.url()))heavy++;if(r.url().includes('/api/lia/voz-web/speak'))paid++;});
-  await phone.addInitScript(() => localStorage.setItem('educaRememberedUser', JSON.stringify({name:'Participante',phone:'65900000001',levelToken:'a'.repeat(64)})));
   await phone.goto(root+'/html/?platform=web',{waitUntil:'domcontentloaded',timeout:40000});
   await phone.waitForFunction(()=>window.EducaVideoCall&&window.EducaLiaWarm?.isMemorySensitive?.(),null,{timeout:15000});
-  await phone.evaluate(()=>{window.EducaFreeView.isTraining=()=>true;window.EducaFreeMode.start();window.EducaVideoCall.incoming();});
+  await phone.evaluate(()=>{document.getElementById('startGuestBtn').click();if(!window.EducaFreeView.isGuestTraining())throw Error('Modo convidado indisponível');window.EducaFreeMode.start();window.EducaVideoCall.incoming();});
   await phone.locator('#freeVideoAnswer').tap({timeout:10000});
   const speakState=()=>/Lia falando com áudio gerado|Voz neural brasileira reproduzindo/.test(document.querySelector('#freeVideoState')?.textContent||'');
   await phone.waitForFunction(speakState,null,{timeout:45000});

@@ -27,8 +27,11 @@ try {
           await page.goto('http://127.0.0.1:8789/html/',{waitUntil:'domcontentloaded',timeout:30000});
           await page.waitForFunction(()=>Boolean(window.EducaFreeView&&window.EducaAccessibility),{timeout:20000});
           await page.addStyleTag({content:'*,*::before,*::after{animation:none!important;transition:none!important;}'});
-          await page.evaluate(({size,full})=>{
+          await page.locator('#startGuestBtn').evaluate(button=>button.click());
+        await page.waitForFunction(()=>window.EducaFreeView.isGuestTraining());
+        await page.evaluate(({size,full})=>{
             if(size!=='normal')window.EducaAccessibility.update({text:size});
+            if(!full)document.body.classList.remove('prototype-focus');
             if(full){
               document.body.classList.add('prototype-focus');
               document.documentElement.classList.add('educa-fullscreen-active');

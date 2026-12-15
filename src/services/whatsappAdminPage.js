@@ -9,7 +9,6 @@ export function renderWhatsappConnectPage({ basePath = '/admin/whatsapp-connect'
   <meta name="robots" content="noindex, nofollow">
   <title>Conectar WhatsApp — Educa+ Digital</title>
   <style>
-    [hidden]{display:none!important}
     :root {
       --bg: #eef4fb;
       --surface: #ffffff;
@@ -398,7 +397,7 @@ export function renderWhatsappConnectPage({ basePath = '/admin/whatsapp-connect'
         <div class="field">
           <label for="adminTokenInput">Senha de administrador</label>
           <div class="input-row">
-            <input id="adminTokenInput" type="password" autocomplete="current-password" placeholder="Digite o token configurado no servidor" required>
+            <input id="adminTokenInput" type="password" autocomplete="current-password" placeholder="Sua senha" required>
             <button id="toggleSecretBtn" class="btn btn-secondary" type="button" aria-label="Mostrar senha">Mostrar</button>
           </div>
           <p class="hint">Esta chave corresponde à variável <code>WHATSAPP_ADMIN_TOKEN</code> do ambiente.</p>

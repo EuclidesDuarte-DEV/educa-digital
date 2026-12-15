@@ -429,3 +429,11 @@ html[data-educa-platform="web"]:not(.educa-fullscreen-active) body.home-training
 }
 
 #phoneScreen .android-view #playProtectBtn{min-width:44px!important;min-height:44px!important;flex-shrink:0!important;}
+
+/* Modo Livre no celular simulado, inclusive fora da visualização ampliada. */
+html body.home-training-page #inicio #phoneScreen.free-active #homeView .launcher-grid .app-tile>span:last-child{
+ font-size:clamp(11px,3.6cqw,13px)!important;
+}
+html:is(.a11y-text-large,.a11y-text-extra) body.home-training-page #inicio #phoneScreen.free-active #homeView .launcher-grid .app-tile>span:last-child{
+ font-size:clamp(13.5px,4cqw,16px)!important;
+}
