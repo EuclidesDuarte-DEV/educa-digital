@@ -1435,10 +1435,13 @@
     if (pretestLocked() && trainingStarted && !pretestFinished) return blockPretestNavigation();
     if (!startModal) return;
     // V111.51: mesma entrada simples para usuários novos e antigos.
-    // Apenas telefone e um botão. A identificação da conta é automática.
+    // Cadastro opcional; preserve o bloqueio do pré-teste enquanto ele estiver em andamento.
     if (startModalTitle) startModalTitle.textContent = 'Digite seu celular';
-    if (startModalIntro) startModalIntro.textContent = 'Entre com seu celular para salvar e retomar o treino.';
-    if (startModalGuestBtn) startModalGuestBtn.hidden = !fromPretest;
+    if (startModalIntro) startModalIntro.textContent = 'O cadastro é opcional. Use o celular apenas se quiser salvar e retomar seu progresso.';
+    if (startModalGuestBtn) {
+      startModalGuestBtn.hidden = !(fromPretest || accessMode === 'guest' || (entry && accessMode === 'pretest'));
+      startModalGuestBtn.textContent = accessMode === 'guest' ? 'Continuar sem salvar' : 'Continuar como convidado';
+    }
     const kicker = $('#startModalKicker');
     if (kicker) kicker.textContent = 'ENTRAR NO EDUCA+';
     if (quickSaveBtn) quickSaveBtn.textContent = 'Continuar';
@@ -1448,7 +1451,11 @@
     startModal.setAttribute('aria-hidden', 'false');
     document.body.style.overflow = 'hidden';
     if (quickStartMessage) quickStartMessage.hidden = true;
-    window.setTimeout(() => quickPhone?.focus(), 120);
+    window.setTimeout(() => {
+      if (startModal.hidden) return;
+      if (startModalGuestBtn && !startModalGuestBtn.hidden) startModalGuestBtn.focus();
+      else quickPhone?.focus();
+    }, 120);
   }
 
   function closeStartModal() {
@@ -2014,7 +2021,12 @@
     learningGreeting?.focus({ preventScroll: true });
   }
   startGuestBtn?.addEventListener('click', startGuestTraining);
-  startModalGuestBtn?.addEventListener('click', startGuestTraining);
+  startModalGuestBtn?.addEventListener('click', () => {
+    if (quickSaveBtn?.disabled || requestingReturnCode || confirmingReturnCode) return;
+    if (accessMode === 'guest') { closeStartModal(); learningSaveProgressBtn?.focus(); return; }
+    if (pretestLocked() && trainingStarted && !pretestFinished) return blockPretestNavigation();
+    startGuestTraining();
+  });
   learningStartGuestBtn?.addEventListener('click', startGuestTraining);
   $('#startNowBtn')?.addEventListener('click', () => {
     const user = getRememberedUser();
