@@ -25,7 +25,7 @@ function bancoVazio() {
   return { sqlite, DB, contarExecucoes: () => execucoes };
 }
 
-test('Preview D1 inicializa tabelas e permite cadastro por telefone', async () => {
+test('Preview D1 inicializa tabelas e impede cadastro sem OTP', async () => {
   const banco = bancoVazio();
   try {
     const env = { DB: banco.DB, PREVIEW_DB_BOOTSTRAP: 'true' };
@@ -35,9 +35,9 @@ test('Preview D1 inicializa tabelas e permite cadastro por telefone', async () =
       body: JSON.stringify({ phone: '6500000000' })
     }), env);
     const primeiro = await cadastrar();
-    assert.equal(primeiro.status, 201, await primeiro.text());
+    assert.equal(primeiro.status, 403, await primeiro.text());
     const segundo = await cadastrar();
-    assert.equal(segundo.status, 409);
+    assert.equal(segundo.status, 403);
     const instrucoes = banco.contarExecucoes();
     assert.ok(instrucoes >= 30, 'O esquema deve ser criado e populado');
     assert.equal(banco.sqlite.prepare('SELECT concluido FROM preview_bootstrap WHERE id=1').get().concluido, 1);
@@ -58,7 +58,7 @@ test('Banco oficial nunca executa bootstrap sem sinalizador de Preview', async (
       method: 'POST', headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ phone: '6500000000' })
     }), env);
-    assert.equal(resposta.status, 500);
+    assert.equal(resposta.status, 403);
     assert.equal(banco.contarExecucoes(), 0);
     assert.equal(banco.sqlite.prepare("SELECT COUNT(*) AS total FROM sqlite_master WHERE type='table'").get().total, 0);
   } finally {
