@@ -8,6 +8,7 @@ on:
       - 'public/html/index.html'
       - 'scripts/validar-home-responsive-v11238.mjs'
       - 'scripts/validar-pretest-isolation-v11267.mjs'
+      - 'scripts/validar-moldura-preteste-v11304.mjs'
       - 'public/static/css/home-fullscreen-parity-v11253.css'
       - 'scripts/validar-home-fullscreen-parity-v11253.mjs'
       - '.github/workflows/home-responsive-v11238.yml'
@@ -33,6 +34,7 @@ jobs:
           node scripts/validar-home-fullscreen-parity-v11253.mjs
       - run: |
           python3 -m http.server 8789 --directory public >/tmp/home-server.log 2>&1 &
+          node scripts/validar-moldura-preteste-v11304.mjs
           node scripts/validar-pretest-isolation-v11267.mjs
           node scripts/validar-home-responsive-v11238.mjs
       - uses: actions/upload-artifact@v4
