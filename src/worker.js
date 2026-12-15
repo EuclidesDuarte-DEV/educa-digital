@@ -9,7 +9,7 @@ import { installCharacterSecurityNote } from './lia-neural-security-v11245.js';
  * A interface estática é a mesma servida pelo app.py (pasta public).
  */
 import { MODULOS } from './catalogo.js';
-import { privacyRequest, privacyAdminDelete } from './privacy-requests.js';
+import { privacyRequest, privacyAdminDelete, privacySelfDelete, registerWithDeletionCredential } from './privacy-requests.js';
 import { issueLevelSession, levelProgressApi } from './modo-livre-progress-v11263.js';
 import { responderModoLivre } from './free-chat.js';
 import { neuralApi, neuralReadiness } from './lia-neural.js';
@@ -101,23 +101,21 @@ async function cadastrarConta(request, env) {
       message: 'Este celular já tem um treino salvo. Continue pela confirmação demonstrativa.' }, 409);
   }
 
-  await consulta(
-    env,
-    'INSERT INTO usuarios (nome, numero, ultimo_login) VALUES (?, ?, CURRENT_TIMESTAMP)',
-    nome,
-    telefone
-  ).run();
-
+  let deletionCode;
+  if (dados.privacy_self_delete === true) {
+    deletionCode = await registerWithDeletionCredential(env,nome,telefone);
+  } else {
+    await consulta(env,'INSERT INTO usuarios (nome, numero, ultimo_login) VALUES (?, ?, CURRENT_TIMESTAMP)',nome,telefone).run();
+  }
   const usuario = await buscarUsuario(env, telefone);
-  await consulta(
-    env,
-    'INSERT OR IGNORE INTO perfil_acessibilidade (usuario_id) VALUES (?)',
-    usuario.id
-  ).run();
+  if (!deletionCode) {
+    await consulta(env,'INSERT OR IGNORE INTO perfil_acessibilidade (usuario_id) VALUES (?)',usuario.id).run();
+  }
 
   return responder({
     ok: true,
     existing: false,
+    ...(deletionCode ? { deletion_code: deletionCode } : {}),
     level_token: await issueLevelSession(env, usuario.id),
     name: nome,
     phone: telefone,
@@ -606,6 +604,7 @@ async function rotearApi(request, env, url, ctx) {
     return responder({ ok: true, modulos: MODULOS });
   }
   if (metodo === 'POST' && rota === '/api/privacidade/solicitacoes') return privacyRequest(request,env);
+  if (metodo === 'POST' && rota === '/api/privacidade/excluir') return privacySelfDelete(request,env);
   if (metodo === 'POST' && rota === '/api/privacidade/admin/excluir') return privacyAdminDelete(request,env);
   if (metodo === 'POST' && rota === '/api/conta') {
     return cadastrarConta(request, env);
