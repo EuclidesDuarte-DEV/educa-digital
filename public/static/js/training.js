@@ -2059,7 +2059,7 @@
       const response = await fetch('/api/conta', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ phone })
+        body: JSON.stringify({ phone, privacy_self_delete:true })
       });
       const data = await response.json();
       if (!response.ok && data.needs_login) {
@@ -2072,6 +2072,11 @@
         return showQuickStartMessage(data.message || 'Não foi possível salvar agora.', 'error');
       }
       saveRememberedUser(data.name || 'Participante', data.phone || digits, data.level_token);
+      if (/^[a-f0-9]{32}$/.test(data.deletion_code || '')) {
+        try { localStorage.setItem('educaDeletionKey:'+String(data.phone || digits).replace(/\D/g,''),data.deletion_code); }
+        catch (_) {}
+        window.alert('Guarde seu código privado de exclusão em local seguro:\n\n'+data.deletion_code+'\n\nEle permite excluir sua conta sem depender da equipe. Não compartilhe este código.');
+      }
       isGuestPretest = false;
       await loadServerProgress(data.phone || digits);
       showQuickStartMessage(data.message || 'Seu progresso foi salvo.', 'success');
@@ -3265,7 +3270,7 @@
     if (digits.length < 10 || digits.length > 11) return show('Digite seu celular com DDD.', 'error');
     submit.disabled = true; submit.textContent = 'Verificando...';
     try {
-      const response = await fetch('/api/conta', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({phone:digits}) });
+      const response = await fetch('/api/conta', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({phone:digits,privacy_self_delete:true}) });
       const data = await response.json();
       if (!response.ok && data.needs_login) {
         await openExistingAccountCode(digits);
@@ -3274,6 +3279,11 @@
       }
       if (!response.ok) return show(data.message || 'Não foi possível criar sua conta.', 'error');
       saveRememberedUser(data.name || 'Participante', data.phone || digits, data.level_token);
+      if (/^[a-f0-9]{32}$/.test(data.deletion_code || '')) {
+        try { localStorage.setItem('educaDeletionKey:'+String(data.phone || digits).replace(/\D/g,''),data.deletion_code); }
+        catch (_) {}
+        window.alert('Guarde seu código privado de exclusão em local seguro:\n\n'+data.deletion_code+'\n\nEle permite excluir sua conta sem depender da equipe. Não compartilhe este código.');
+      }
       accountCard.hidden = true;
       await loadServerProgress(data.phone || digits);
       startTraining({ focus: true, boot: true });
