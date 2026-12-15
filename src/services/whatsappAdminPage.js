@@ -462,7 +462,8 @@ export function renderWhatsappConnectPage({ basePath = '/admin/whatsapp-connect'
 
   <script>
     (() => {
-      const STORAGE_KEY = 'educa_whatsapp_admin_token';
+      let adminTokenInMemory = '';
+      try { sessionStorage.removeItem('educa_whatsapp_admin_token'); } catch {}
       const panel = document.querySelector('.panel');
       const basePath = panel.dataset.basePath || '/admin/whatsapp-connect';
 
@@ -494,22 +495,8 @@ export function renderWhatsappConnectPage({ basePath = '/admin/whatsapp-connect'
 
       let pollTimer = null;
 
-      function getToken() {
-        try {
-          return sessionStorage.getItem(STORAGE_KEY) || '';
-        } catch {
-          return '';
-        }
-      }
-
-      function setToken(token) {
-        try {
-          if (token) sessionStorage.setItem(STORAGE_KEY, token);
-          else sessionStorage.removeItem(STORAGE_KEY);
-        } catch {
-          /* sessionStorage indisponivel */
-        }
-      }
+      function getToken() { return adminTokenInMemory; }
+      function setToken(token) { adminTokenInMemory = token || ''; }
 
       function showAlert(el, message, type = 'error') {
         if (!message) {

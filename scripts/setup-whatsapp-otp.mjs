@@ -73,7 +73,7 @@ function isPlaceholder(value) {
 }
 
 function generateAdminPasscode() {
-  return `educa-${crypto.randomBytes(6).toString('hex')}`;
+  return `educa-${crypto.randomBytes(24).toString('hex')}`;
 }
 
 export async function ensureWhatsappEnv({
@@ -89,11 +89,12 @@ export async function ensureWhatsappEnv({
   const existingDevVars = readEnvFile(devVarsPath);
   const merged = {
     NODE_ENV: 'development',
+    APP_ENV: 'development',
     WHATSAPP_PROVIDER: 'baileys',
     WHATSAPP_GATEWAY_URL: 'http://127.0.0.1:3030',
     WHATSAPP_GATEWAY_PORT: '3030',
     WHATSAPP_SESSION_DIR: './whatsapp-session',
-    OTP_DEV_FALLBACK: 'true',
+    OTP_DEV_FALLBACK: 'false',
     AUTH_JWT_SECRET: '',
     ...existingDevVars,
     ...existingEnv
@@ -171,7 +172,7 @@ if (isMainModule()) {
     .then((result) => {
       console.log('');
       console.log('=== Configuração pronta ===');
-      console.log(`Senha do painel (/admin/whatsapp-connect): ${result.values.WHATSAPP_ADMIN_TOKEN}`);
+      console.log('Senha administrativa salva em .env (arquivo privado, ignorado pelo Git). Abra-o localmente somente se necessário.');
       console.log('Agora rode: npm run dev:whatsapp');
       console.log('');
     })

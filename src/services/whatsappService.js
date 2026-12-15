@@ -1,8 +1,8 @@
 export function isDevEnvironment(env = {}) {
   const nodeEnv = String(env.NODE_ENV || '').toLowerCase();
   const appEnv = String(env.APP_ENV || '').toLowerCase();
-  if (env.OTP_DEV_FALLBACK === 'true') return true;
-  return nodeEnv !== 'production' && appEnv !== 'production';
+  if (nodeEnv === 'production' || appEnv === 'production') return false;
+  return nodeEnv === 'development' || appEnv === 'development';
 }
 
 function buildGatewayHeaders(token, hasBody = false) {
@@ -20,13 +20,14 @@ export function createWhatsappService(env = {}, { fetchImpl = fetch, logger = co
   const evolutionKey = String(env.EVOLUTION_API_KEY || '');
   const evolutionInstance = String(env.EVOLUTION_INSTANCE || 'educa-digital');
   const devMode = isDevEnvironment(env);
-  const devFallbackEnabled = devMode && env.OTP_DEV_FALLBACK !== 'false';
+  const devFallbackEnabled = devMode && env.OTP_DEV_FALLBACK === 'true';
 
   async function sendViaBaileys(phone, message) {
     const response = await fetchImpl(`${gatewayUrl}/internal/send`, {
       method: 'POST',
       headers: buildGatewayHeaders(gatewayToken, true),
       body: JSON.stringify({ phone, message }),
+      redirect: 'error',
       signal: AbortSignal.timeout(12000)
     });
     const payload = await response.json().catch(() => ({}));
@@ -49,7 +50,8 @@ export function createWhatsappService(env = {}, { fetchImpl = fetch, logger = co
           apikey: evolutionKey
         },
         body: JSON.stringify({ number: phone, text: message }),
-        signal: AbortSignal.timeout(12000)
+        redirect: 'error',
+      signal: AbortSignal.timeout(12000)
       }
     );
     const payload = await response.json().catch(() => ({}));
@@ -61,6 +63,7 @@ export function createWhatsappService(env = {}, { fetchImpl = fetch, logger = co
 
   async function sendMessage({ phone, text }) {
     if (provider === 'console') {
+      if (!devMode) throw new Error('Provedor de console indisponível em produção.');
       logger.info(`[WhatsApp Console] Para ${phone}: ${text}`);
       return { delivered: true, delivery: 'console' };
     }
@@ -80,6 +83,7 @@ export function createWhatsappService(env = {}, { fetchImpl = fetch, logger = co
     }
 
     if (provider === 'console') {
+      if(!devMode)return {delivered:false,delivery:'console',error:'Provedor indisponível em produção.'};
       return { delivered: true, delivery: 'console' };
     }
 
@@ -135,7 +139,8 @@ export function createWhatsappService(env = {}, { fetchImpl = fetch, logger = co
         {
           method: 'GET',
           headers: { apikey: evolutionKey },
-          signal: AbortSignal.timeout(10000)
+          redirect: 'error',
+      signal: AbortSignal.timeout(10000)
         }
       );
       const payload = await response.json().catch(() => ({}));
@@ -156,7 +161,8 @@ export function createWhatsappService(env = {}, { fetchImpl = fetch, logger = co
       const response = await fetchImpl(`${gatewayUrl}/internal/status`, {
         method: 'GET',
         headers: buildGatewayHeaders(gatewayToken, false),
-        signal: AbortSignal.timeout(8000)
+        redirect: 'error',
+      signal: AbortSignal.timeout(8000)
       });
       const payload = await response.json().catch(() => ({}));
       if (!response.ok) {
@@ -205,7 +211,8 @@ export function createWhatsappService(env = {}, { fetchImpl = fetch, logger = co
         {
           method: 'DELETE',
           headers: { apikey: evolutionKey },
-          signal: AbortSignal.timeout(12000)
+          redirect: 'error',
+      signal: AbortSignal.timeout(12000)
         }
       );
       const payload = await response.json().catch(() => ({}));
@@ -226,6 +233,7 @@ export function createWhatsappService(env = {}, { fetchImpl = fetch, logger = co
       method: 'POST',
       headers: buildGatewayHeaders(gatewayToken, true),
       body: '{}',
+      redirect: 'error',
       signal: AbortSignal.timeout(15000)
     });
     const payload = await response.json().catch(() => ({}));

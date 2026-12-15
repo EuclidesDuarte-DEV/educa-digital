@@ -11,9 +11,9 @@ if errorlevel 1 (
 
 if not exist "node_modules\@whiskeysockets\baileys" (
   echo [SETUP] Instalando dependencias do projeto...
-  call npm install
+  call npm ci
   if errorlevel 1 (
-    echo [ERRO] Falha no npm install.
+    echo [ERRO] Falha no npm ci.
     pause
     exit /b 1
   )

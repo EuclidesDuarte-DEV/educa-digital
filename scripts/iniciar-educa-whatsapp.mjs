@@ -63,6 +63,7 @@ function startService(label, bin, args, { useShell = false, extraEnv = {} } = {}
   children.push(child);
   pipePrefixed(child.stdout, `[${label}]`, process.stdout);
   pipePrefixed(child.stderr, `[${label}]`, process.stderr);
+  child.on('error', () => { if (!shuttingDown) { console.error(`[${label}] Não foi possível iniciar o processo.`); shutdown(1); } });
   child.on('exit', (code) => {
     if (!shuttingDown) {
       console.error(`[${label}] Encerrou inesperadamente (código ${code ?? 'desconhecido'}).`);
@@ -140,9 +141,9 @@ async function main() {
   console.log('[INICIO] Subindo serviço Baileys e servidor local Wrangler (--local)...');
   startService('WHATSAPP', process.execPath, ['services/whatsappService/server.js']);
   if (existsSync(WRANGLER_JS)) {
-    startService('WEB', process.execPath, [WRANGLER_JS, 'dev', '--local', '--port', String(webPort)]);
+    startService('WEB', process.execPath, [WRANGLER_JS, 'dev', '--local', '--ip', '127.0.0.1', '--port', String(webPort)]);
   } else {
-    startService('WEB', NPX_BIN, ['wrangler', 'dev', '--local', '--port', String(webPort)], { useShell: IS_WINDOWS });
+    startService('WEB', NPX_BIN, ['wrangler', 'dev', '--local', '--ip', '127.0.0.1', '--port', String(webPort)], { useShell: IS_WINDOWS });
   }
 
   const [waUp, webUp] = await Promise.all([
@@ -155,7 +156,7 @@ async function main() {
   console.log('==========================================================');
   console.log(`Site local:           http://127.0.0.1:${webPort}`);
   console.log(`Painel QR WhatsApp:   ${adminUrl}`);
-  console.log(`Senha do painel:      ${setup.values.WHATSAPP_ADMIN_TOKEN}`);
+  console.log('Senha do painel: consulte WHATSAPP_ADMIN_TOKEN no arquivo .env privado. Nunca compartilhe.');
   if (!waUp || !webUp) {
     console.log('Aviso: algum serviço ainda está finalizando a inicialização.');
   }

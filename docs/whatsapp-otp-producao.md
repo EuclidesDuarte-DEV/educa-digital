@@ -1,0 +1,10 @@
+# Integração WhatsApp OTP — Educa+ Digital
+## Windows (sem publicar segredos)
+1. Atualize o repositório e execute INICIAR_EDUCA_WHATSAPP.cmd. Node.js 20+ e npm são necessários. O comando prepara D1 local, inicia Baileys e Wrangler e abre http://127.0.0.1:8787/admin/whatsapp-connect.
+2. A senha de administrador é gerada localmente e fica em .env, na variável WHATSAPP_ADMIN_TOKEN; abra o arquivo localmente, não copie para GitHub, chats, URLs, prints ou logs. A chave interna WHATSAPP_GATEWAY_TOKEN é diferente e fica no servidor. O painel pede a senha e guarda somente em memória enquanto a aba está aberta.
+3. Use um número autorizado para o bot; em Dispositivos conectados no WhatsApp, escaneie o QR da sessão no painel protegido. Nunca compartilhe QR ou a pasta whatsapp-session.
+4. Para parar, Ctrl+C. O comando local não faz deploy. Nenhum OTP de produção deve aparecer em console; não habilite fallback.
+## Produção Cloudflare
+O Worker não executa o processo persistente Baileys: 127.0.0.1 de produção não aponta para o computador. Mantenha o gateway Node ativo em um host autorizado e configure um endpoint HTTPS estável (por exemplo Cloudflare Tunnel nomeado se a conta e domínio permitirem). Não abra a porta 3030 diretamente para a Internet. Configure secrets no Worker educa-digital usando Wrangler secret put WHATSAPP_GATEWAY_TOKEN, WHATSAPP_ADMIN_TOKEN e OTP_HASH_PEPPER; WHATSAPP_GATEWAY_URL deve ser a URL HTTPS do gateway (sem credenciais na URL). Use credenciais fortes e independentes; o mesmo gateway token deve ser configurado localmente. Não versionar .env ou .dev.vars. O painel oficial fica em /admin/whatsapp-connect e mostra a tela de login mesmo sem o gateway; ações administrativas falham fechadas se a configuração de produção não estiver pronta. Não habilitar console ou fallback em produção.
+## Validação
+Testar em Preview isolado, validar OTP real com número autorizado, código incorreto/expirado, reenvio, proteção admin e ausência de tokens em HTML/JS/logs. Testar cadastro e exclusão da própria conta, convidado, dados D1 e versões Web/mobile. A integração não comprova conexão real até o QR ser escaneado e a mensagem recebida.

@@ -121,7 +121,8 @@ export function createGatewayServer({ manager, gatewayToken, adminToken, logger 
       }
 
       if (path.startsWith('/internal/')) {
-        if (gatewayToken) {
+        if (!gatewayToken) return sendJson(res,503,{ok:false,message:'Gateway não configurado.'});
+        {
           const provided = extractBearer(req);
           if (!timingSafeEqualText(provided, gatewayToken)) {
             return sendJson(res, 401, { ok: false, message: 'Token interno inválido.' });
@@ -156,7 +157,7 @@ export function createGatewayServer({ manager, gatewayToken, adminToken, logger 
       logger.error('[WhatsApp Gateway] Erro:', error?.message || error);
       return sendJson(res, 500, {
         ok: false,
-        message: error?.message || 'Erro interno no serviço de WhatsApp.'
+        message: 'Erro interno no serviço de WhatsApp.'
       });
     }
   });

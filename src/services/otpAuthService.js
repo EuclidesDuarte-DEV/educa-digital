@@ -374,7 +374,7 @@ export async function requestWhatsappOtp({
       body: {
         ok: false,
         message: 'Não foi possível enviar o código pelo WhatsApp agora. Verifique a conexão do número remetente.',
-        detail: deliveryResult.error
+        detail: 'Serviço de envio indisponível.'
       }
     };
   }
@@ -510,6 +510,7 @@ export async function verifyWhatsappOtp({
       phone: user.numero || normalizedPhone,
       normalized_phone: normalizedPhone,
       level_token: levelToken,
+      ...(user.deletion_code ? { deletion_code:user.deletion_code } : {}),
       ...(accessToken ? { access_token: accessToken, token_type: 'Bearer' } : {}),
       message: 'Código confirmado! Acesso liberado.'
     }

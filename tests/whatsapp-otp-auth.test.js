@@ -671,7 +671,7 @@ test('ensureWhatsappEnv gera e sincroniza .env e .dev.vars preservando senhas cu
     assert.equal(first.generatedAdminToken, true);
     assert.match(first.values.WHATSAPP_GATEWAY_TOKEN, /^[a-f0-9]{48}$/);
     assert.match(first.values.OTP_HASH_PEPPER, /^[a-f0-9]{48}$/);
-    assert.match(first.values.WHATSAPP_ADMIN_TOKEN, /^educa-[a-f0-9]{12}$/);
+    assert.match(first.values.WHATSAPP_ADMIN_TOKEN, /^educa-[a-f0-9]{48}$/);
 
     const envText = readFileSync(join(tempRoot, '.env'), 'utf8');
     const devVarsText = readFileSync(join(tempRoot, '.dev.vars'), 'utf8');
