@@ -18,7 +18,7 @@ export async function naturalSocialReply(intent,env,model,{timeoutMs=1500,previo
   const result=await Promise.race([Promise.resolve().then(()=>env.AI.run(model,{
    messages:[{role:'system',content:'Escreva uma fala social curta em português brasileiro, usando somente o vocabulário informado. Pode combinar até duas expressões. Nunca peça dinheiro, dados, acesso, links ou qualquer ação; não use identidade nem fatos do cenário. Retorne só a fala. '+instructions[intent]},{role:'user',content:'Formule uma resposta social natural.'}],
    temperature:0.65,...(model.includes('gemma-4')?{max_completion_tokens:32,chat_template_kwargs:{enable_thinking:false}}:{max_tokens:32})
-  })),new Promise(resolve=>{timer=setTimeout(()=>resolve(null),Math.min(timeoutMs,1500));})]);
+  })),new Promise(resolve=>{timer=setTimeout(()=>resolve(null),Math.min(timeoutMs,3500));})]);
   const reply=validateNaturalSocial(intent,result?.response??result?.choices?.[0]?.message?.content);
   return reply&&reply.toLocaleLowerCase('pt-BR')!==String(previous).toLocaleLowerCase('pt-BR')?reply:null;
  }catch{return null;}finally{clearTimeout(timer);}

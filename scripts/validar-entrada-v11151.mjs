@@ -19,21 +19,15 @@ try {
     const phone='65999990000';
     let mode='existing';
     const calls=[];
-    await page.route('**/api/conta',async route=>{
+    await page.route('**/auth/whatsapp/request-code',async route=>{
       const data=route.request().postDataJSON();
-      calls.push({endpoint:'conta', phone:data.phone});
-      if (mode==='existing') return route.fulfill({status:409,contentType:'application/json',body:JSON.stringify({ok:false,existing:true,needs_login:true})});
-      return route.fulfill({status:201,contentType:'application/json',body:JSON.stringify({ok:true,name:'Participante',phone:phone,existing:false})});
+      calls.push({endpoint:'request-code',phone:data.phone});
+      return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({ok:true,phone:'55'+phone,resend_cooldown_seconds:60})});
     });
-    await page.route('**/api/login/codigo',async route=>{
+    await page.route('**/auth/whatsapp/verify-code',async route=>{
       const data=route.request().postDataJSON();
-      calls.push({endpoint:'codigo',phone:data.phone});
-      return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({ok:true,demo_code:'654321'})});
-    });
-    await page.route('**/api/login/confirmar',async route=>{
-      const data=route.request().postDataJSON();
-      calls.push({endpoint:'confirmar',phone:data.phone,code:data.code});
-      return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({ok:true,name:'Participante',phone})});
+      calls.push({endpoint:'verify-code',phone:data.phone,code:data.code});
+      return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({ok:true,name:'Participante',phone,session:true})});
     });
     await page.route('**/api/progresso*',route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({ok:true,atividades:[]})}));
     try {
@@ -58,7 +52,7 @@ try {
       });
       assert.equal(dims.inputs,1,cfg.width+': número de campos');
       assert.equal(dims.submit,1,cfg.width+': número de botões principais');
-      assert.deepEqual(dims.buttons.sort(),['closeStartModal','quickSaveBtn'],cfg.width+': botões extras');
+      assert.deepEqual(dims.buttons.sort(),['closeStartModal','quickSaveBtn','startModalGuestBtn'],cfg.width+': botões extras');
       assert.equal(dims.heading,'Digite seu celular',cfg.width+': texto do título');
       assert.equal(dims.alt,false,cfg.width+': escolhas antigas no modal');
       assert.ok(dims.left>=0 && dims.right<=cfg.width+1,cfg.width+': modal fora da viewport');
@@ -75,22 +69,23 @@ try {
       await page.locator('#quickSaveBtn').click();
       await page.locator('#returnCodeStep').waitFor({state:'visible',timeout:15000});
       assert.equal(await page.locator('#returnPhoneStep').isVisible(),false,cfg.width+': pediu telefone de novo');
-      assert.equal(await page.locator('#demoCodeValue').innerText(),'654321',cfg.width+': código demo não apareceu');
-      assert.equal(calls.filter(c=>c.endpoint==='conta').length,1,cfg.width+': deve verificar telefone uma vez');
-      assert.equal(calls.filter(c=>c.endpoint==='codigo').length,1,cfg.width+': deve solicitar código automaticamente');
-      assert.equal(calls.find(c=>c.endpoint==='codigo')?.phone,phone,cfg.width+': código enviado para número diferente');
+      assert.equal(await page.locator('#demoCodeBox').isVisible(),false,cfg.width+': código demo não deve aparecer');
+      assert.equal(calls.filter(c=>c.endpoint==='request-code').length,1,cfg.width+': deve solicitar código automaticamente');
+      assert.equal(calls.find(c=>c.endpoint==='request-code')?.phone,'55'+phone,cfg.width+': código enviado para número diferente');
 
       // Corrigir número retorna à entrada enxuta, sem segunda tela de telefone.
       await page.locator('#changePhoneBtn').click();
       await modal.waitFor({state:'visible'});
       assert.equal((await page.locator('#quickPhone').inputValue()).replace(/\D/g,''),phone);
 
-      // Novo número: entra diretamente na central após criar o treino.
-      mode='new';
+      // Confirma código no fluxo WhatsApp OTP.
       await page.locator('#quickSaveBtn').click();
-      await modal.waitFor({state:'hidden',timeout:15000});
-      assert.ok(calls.some(c=>c.endpoint==='conta'),cfg.width+': cadastro não foi enviado');
-      console.log('V111.51 OK '+cfg.width+'px: um número, entrada simples, conta antiga sem telefone repetido, conta nova');
+      await page.locator('#returnCodeStep').waitFor({state:'visible',timeout:15000});
+      await page.locator('#returnCode').fill('654321');
+      await page.locator('#returnCodeForm button[type="submit"]').click();
+      await page.locator('#returnModal').waitFor({state:'hidden',timeout:15000});
+      assert.ok(calls.some(c=>c.endpoint==='verify-code'),cfg.width+': verificação não foi enviada');
+      console.log('V111.51 OK '+cfg.width+'px: um número, entrada simples, WhatsApp OTP sem repetir telefone');
     } finally {
       await page.close();
     }

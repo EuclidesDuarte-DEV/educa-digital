@@ -85,7 +85,11 @@ def digits(value):
 
 
 def valid_phone(phone):
-    return len(phone) in (10, 11)
+    if len(phone) in (10, 11):
+        return int(phone[:2]) >= 11
+    if len(phone) in (12, 13) and phone.startswith("55"):
+        return int(phone[2:4]) >= 11
+    return False
 
 
 def read_body():
@@ -101,7 +105,36 @@ def one(sql, *params):
 
 
 def user_from_phone(phone):
+    candidates = [phone]
+    if len(phone) in (10, 11):
+        candidates.append(f"55{phone}")
+    elif len(phone) in (12, 13) and phone.startswith("55"):
+        candidates.append(phone[2:])
+    if len(candidates) == 2:
+        return one(
+            "SELECT id,nome,numero FROM usuarios WHERE numero IN (?,?) ORDER BY CASE WHEN numero=? THEN 0 ELSE 1 END LIMIT 1",
+            candidates[0],
+            candidates[1],
+            phone,
+        )
     return one("SELECT id,nome,numero FROM usuarios WHERE numero=?", phone)
+
+
+from services.whatsapp_otp_flask import create_whatsapp_otp_blueprint
+app.register_blueprint(create_whatsapp_otp_blueprint(BASE_DIR, db, read_body))
+
+
+@app.before_request
+def restrict_local_identity():
+    """O Flask de demonstração não é o servidor público de identidade."""
+    paths = ("/api/conta", "/api/login/", "/auth/whatsapp/", "/admin/whatsapp-connect",
+             "/api/progresso", "/api/perfil-acessibilidade", "/api/modo-livre/nivel")
+    if request.path.startswith(paths):
+        local = request.remote_addr in ("127.0.0.1", "::1") and request.host.split(":")[0] in ("localhost", "127.0.0.1")
+        if (not local or "production" in (os.getenv("NODE_ENV", "").lower(), os.getenv("APP_ENV", "").lower())
+                or request.headers.get("X-Forwarded-For") or request.headers.get("CF-Connecting-IP")
+                or request.headers.get("Origin", request.host_url.rstrip("/")) != request.host_url.rstrip("/")):
+            return fail(403, "Use o Worker oficial para autenticação.")
 
 
 @app.errorhandler(BadRequest)

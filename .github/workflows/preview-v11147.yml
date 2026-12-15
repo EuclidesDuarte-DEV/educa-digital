@@ -122,7 +122,11 @@ jobs:
           const root=process.env.PREVIEW_URL;
           assert.match(new URL(root).hostname,/^[a-z0-9-]+-educa-digital\.educamaisdigital\.workers\.dev$/);
           let generated=0;
-          for(const [scenario,message] of [['friend','Oi'],['daughter','Olá'],['friend','Obrigado'],['daughter','Entendi']]){
+          const cases=[['friend','Oi'],['daughter','Olá'],['friend','Obrigado'],['daughter','Entendi']];
+          let trials=0;
+          // Segunda rodada somente se todas as respostas vieram do catálogo.
+          for(let round=0;round<2&&!generated;round++)for(const [scenario,message] of cases){
+            trials++;
             const res=await fetch(root+'/api/modo-livre/conversar-web',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({scenario,message,history:[]}),signal:AbortSignal.timeout(15000)});
             const data=await res.json();
             assert.equal(res.status,200);
@@ -134,71 +138,37 @@ jobs:
             console.log('Interação social neutra: '+data.source);
           }
           assert.ok(generated>=1,'Nenhuma fala social gerada: conferir flag, latência ou formato do modelo.');
-          console.log('Geração social real confirmada em '+generated+' de 4 interações.');
+          console.log('Geração social real confirmada em '+generated+' de '+trials+' interações.');
           NODE
-      - name: Cadastro demonstrativo e banco de Preview
-        run: |
-          node --input-type=module <<'NODE'
-          const root = process.env.PREVIEW_URL;
-          const response = await fetch(root + '/api/conta', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ phone: '6500000000' })
-          });
-          const data = await response.json();
-          if (![201, 409].includes(response.status) || (response.status === 201 && data.ok !== true) || (response.status === 409 && data.needs_login !== true)) {
-            throw new Error('Cadastro do Preview falhou: HTTP ' + response.status + ': ' + JSON.stringify(data));
-          }
-          console.log('Cadastro no banco isolado: OK (' + response.status + ')');
-          const second = await fetch(root + '/api/conta', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ phone: '6500000000' })
-          });
-          const again = await second.json();
-          if (second.status !== 409 || again.needs_login !== true) {
-            throw new Error('Conta existente nao protegida: HTTP ' + second.status);
-          }
-          console.log('Retorno de conta existente: OK');
-          NODE
-      - name: V112.63 — validar XP real no D1 isolado e retomada de conta
+      - name: Verificar isolamento da conta e do painel no Preview
         run: |
           node --input-type=module <<'NODE'
           import assert from 'node:assert/strict';
-          import {randomUUID} from 'node:crypto';
           const root=process.env.PREVIEW_URL;
           assert.match(new URL(root).hostname,/^[a-z0-9-]+-educa-digital\.educamaisdigital\.workers\.dev$/);
-          async function call(path,body,token){
-            const res=await fetch(root+path,{method:body===undefined?'GET':'POST',headers:{'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},...(body===undefined?{}:{body:JSON.stringify(body)}),signal:AbortSignal.timeout(20000)});
-            return {status:res.status,data:await res.json()};
+          async function call(path,method='GET'){
+            return fetch(root+path,{method,redirect:'error',headers:{'Content-Type':'application/json'},
+              body:method==='GET'?undefined:'{}',signal:AbortSignal.timeout(15000)});
           }
-          async function login(phone){
-            const created=await call('/api/conta',{phone});
-            if(created.status===201){assert.match(created.data.level_token||'',/^[a-f0-9]{64}$/);return created.data.level_token;}
-            assert.equal(created.status,409);
-            const code=await call('/api/login/codigo',{phone});
-            assert.equal(code.status,200);
-            const result=await call('/api/login/confirmar',{phone,code:code.data.demo_code});
-            assert.equal(result.status,200);assert.match(result.data.level_token||'',/^[a-f0-9]{64}$/);
-            return result.data.level_token;
+          for (const path of ['/api/conta','/api/login/codigo','/api/login/confirmar']) {
+            assert.equal((await call(path,'POST')).status,403);
           }
-          const path='/api/modo-livre/nivel';
-          const a=await login('6500000000'),b=await login('6500000001');
-          assert.notEqual(a,b);
-          const denied=await call(path);assert.equal(denied.status,401);
-          async function xp(token,body){
-            const r=await call(path,body,token);assert.equal(r.status,200);assert.equal(r.data.ok,true);assert.ok(Number.isInteger(r.data.xp));return r.data.xp;
+          for (const path of ['/api/progresso','/api/perfil-acessibilidade','/api/modo-livre/nivel']) {
+            assert.equal((await call(path)).status,401);
           }
-          const before=await xp(a),other=await xp(b);
-          const event={eventId:randomUUID(),outcome:before>9979?'risk':'safe'};
-          const expected=before+(event.outcome==='safe'?20:-15);
-          assert.equal(await xp(a,event),expected);
-          assert.equal(await xp(a,event),expected,'reenvio duplicou XP');
-          assert.equal(await xp(b),other,'XP vazou para outra conta');
-          const newDevice=await login('6500000000');
-          assert.equal(await xp(newDevice),expected,'XP não recuperado após novo login');
-          console.log('XP real no Preview: sessão, persistência, idempotência e isolamento OK');
+          const panel='/admin/whatsapp-connect';
+          assert.equal((await call(panel)).status,200);
+          assert.ok([401,503].includes((await call(panel+'/status')).status));
+          assert.ok([400,503].includes((await call('/auth/whatsapp/request-code','POST')).status));
           NODE
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - name: Validar cadastro, recuperação, isolamento e idempotência de XP em banco temporário
+        run: node --test tests/whatsapp-otp-auth.test.js tests/modo-livre-progress-v11263.test.js
 
   neural-voice-preview:
     name: Kokoro pf_dora real no navegador Preview

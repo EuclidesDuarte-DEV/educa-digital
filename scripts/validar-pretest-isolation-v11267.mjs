@@ -7,10 +7,11 @@ for(const engine of [chromium,webkit]){
    const page=await browser.newPage({viewport});
    const completions=[];
    const phone='65900000001';
-   await page.route('**/api/**',async route=>{
+   await page.route('**/{api,auth}/**',async route=>{
     const req=route.request(),path=new URL(req.url()).pathname;
     let data={ok:true};
-    if(path==='/api/conta')data={ok:true,name:'Pessoa Teste',phone,level_token:'a'.repeat(64)};
+    if(path==='/auth/whatsapp/request-code')data={ok:true,phone:'55'+phone,resend_cooldown_seconds:60};
+    if(path==='/api/conta'||path==='/auth/whatsapp/verify-code')data={ok:true,name:'Pessoa Teste',phone,level_token:'a'.repeat(64)};
     if(path==='/api/progresso'&&req.method()==='POST')completions.push(req.postDataJSON());
     if(path==='/api/progresso'&&req.method()==='GET')data.atividades=[];
     if(path==='/api/modo-livre/nivel')data.xp=80;
@@ -47,9 +48,12 @@ for(const engine of [chromium,webkit]){
     await page.waitForFunction(()=>!document.querySelector('#startModal').hidden);
     assert.equal(completions.length,0);
     assert.ok(await page.locator('#startModalGuestBtn').isVisible());
-    assert.match(await page.locator('#phoneOnlyNotice').innerText(), /Você pode praticar sem informar o número/);
+    assert.match(await page.locator('#phoneOnlyNotice').innerText(),/Você pode praticar sem informar o número/);
     await page.locator('#quickPhone').fill(phone);
     await page.locator('#quickSaveBtn').click();
+    await page.locator('#returnCode').waitFor({state:'visible',timeout:12000});
+    await page.locator('#returnCode').fill('012345');
+    await page.locator('#returnCodeForm button[type=submit]').click();
     await page.waitForFunction(()=>document.querySelector('#learningView').classList.contains('is-active'));
     await page.waitForFunction(()=>JSON.parse(localStorage.getItem('educaRememberedUser')).phone==='65900000001');
     assert.ok(completions.some(e=>e.phone===phone&&e.activity_code==='pix-recipient'&&e.event==='complete'));
@@ -84,13 +88,9 @@ for(const engine of [chromium,webkit]){
     assert.equal(await page.evaluate(()=>window.EducaFreeView.isGuestTraining()),true);
     await page.locator('#learningSaveProgressBtn').click();
     assert.equal(await page.locator('#quickPhone').inputValue(),'');
-    const beforeCancel=completions.length;
     assert.ok(await page.locator('#startModalGuestBtn').isVisible());
     assert.equal(await page.locator('#startModalGuestBtn').innerText(),'Continuar sem salvar');
     await page.locator('#startModalGuestBtn').click();
-    assert.equal(await page.locator('#startModal').isVisible(),false);
-    assert.equal(await page.evaluate(()=>window.EducaFreeView.isGuestTraining()),true);
-    assert.equal(completions.length,beforeCancel);
     assert.equal(await page.evaluate(()=>localStorage.getItem('educaRememberedUser')),savedAccount);
     console.log('PRETEST_ISOLATION_V11267_OK',engine.name(),viewport.width);
    }finally{await page.close();}

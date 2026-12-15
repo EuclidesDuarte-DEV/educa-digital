@@ -44,12 +44,14 @@ try {
         await guest.screenshot({path:'artifacts/layout-v11149/guest-'+width+'.png'});
     } finally {await guest.close();}
     const logged=await browser.newPage({viewport:{width,height},deviceScaleFactor:1});
-    await logged.addInitScript(()=>localStorage.setItem('educaRememberedUser',JSON.stringify({name:'Participante',phone:'65999990000'})));
+    await logged.addInitScript(()=>localStorage.setItem('educaRememberedUser',JSON.stringify({name:'Participante',phone:'65999990000',session:true})));
     try {
+      await logged.route('**/api/**',route=>route.fulfill({json:{ok:true,atividades:[],xp:0}}));
       await logged.goto('http://127.0.0.1:8789/html/',{waitUntil:'domcontentloaded',timeout:30000});
       await logged.waitForFunction(()=>Boolean(window.EducaFreeView&&window.EducaAccessibility),{timeout:20000});
       await logged.evaluate(()=>document.querySelector('#startNowBtn').click());
       await logged.waitForFunction(()=>document.body.classList.contains('prototype-focus')&&document.querySelector('#learningView')?.classList.contains('is-active'),{timeout:12000});
+      await logged.locator('#exitFullscreen').evaluate(button=>button.click());
       await logged.waitForFunction(()=>document.querySelector('.educa-external-access')?.classList.contains('a11y-focus-toolbar'),{timeout:6000});
       const state=await logged.evaluate(()=>{
         const rect=el=>{if(!el||el.hidden||getComputedStyle(el).display==='none')return null;const r=el.getBoundingClientRect();return {left:r.left,right:r.right,top:r.top,bottom:r.bottom};};

@@ -21,7 +21,9 @@ try{
    // Aguarde o agendamento inicial do holofote (220 ms) antes de simular a entrada no Modo Livre.
    await page.waitForTimeout(650);
    await page.evaluate(()=>{
+     document.getElementById('startGuestBtn').click();
      const previous=window.EducaFreeView;
+     if(!previous.isGuestTraining())throw Error('Convidado indisponível');
      // Entrar em Modo Livre como quem já concluiu a abertura inicial.
      // Não deixar o holofote do pré-teste interceptar cliques da notificação.
      document.body.classList.remove('landing-pretest-active','guide-focus-active');
@@ -69,18 +71,28 @@ try{
    await page.locator('#chatView .chat-header-actions button[aria-label="Menu"]').click();
    await page.locator('#freeContactMoreMenu [data-fc="block"]').click();
    await page.locator('#freeSummaryNext').click();
+   await page.locator('#freeIntroStart').click({timeout:12000});
    assert.equal(await page.locator('#phoneScreen').getAttribute('data-current-view'),'free-video');
    await page.evaluate(()=>window.EducaFreeMode.hangupVideo());
+   for(const step of [3,4,5]){
+     await page.locator('#freeSummaryNext').click();
+     assert.match(await page.locator('#freeIntroProgress').innerText(),new RegExp('Atividade '+step+' de 7'));
+     await page.locator('#freeIntroStart').click({timeout:12000});
+     await page.locator('#freeEventOpen').click();
+     await page.evaluate(()=>window.EducaFreeMode.reportContact());
+   }
    await page.locator('#freeSummaryNext').click();
+   await page.locator('#freeIntroStart').click({timeout:12000});
    assert.equal(await page.locator('#phoneScreen').getAttribute('data-current-view'),'free-call');
    await page.locator('#freeCallHangup').click();
    await page.locator('#freeSummaryNext').click();
-   // SMS surge sem um novo botão de atividade.
+   await page.locator('#freeIntroStart').click({timeout:12000});
+   // A última atividade do roteiro é um SMS de promoção.
    await page.locator('#freeEventNotice').waitFor({state:'visible',timeout:5000});
    assert.match(await page.locator('#freeEventTitle').innerText(),/SMS/);
    await page.locator('#freeEventOpen').click();
    assert.equal(await page.locator('#phoneScreen').getAttribute('data-current-view'),'free-sms');
-   assert.match(await page.locator('#freeSmsSender').innerText(),/Entrega pendente/);
+   assert.match(await page.locator('#freeSmsSender').innerText(),/Prêmio inesperado/);
    assert.match(await page.locator('#freeSmsMessages').innerText(),/SMS SIMULADO/);
    const dims=await page.evaluate(()=>{
      const phone=document.querySelector('#phoneScreen').getBoundingClientRect();
@@ -96,13 +108,20 @@ try{
    await page.locator('#freeSmsSend').click();
    await page.waitForFunction(()=>document.querySelectorAll('#freeSmsMessages .v11153-sms-bubble').length===3,{timeout:7000});
    assert.equal(requests.length,1);
-   assert.equal(requests[0].scenario,'sms-delivery');
+   assert.equal(requests[0].scenario,'sms-prize');
    assert.match(requests[0].__route,/\/api\/modo-livre\/conversar-web$/, 'SMS Web deve consultar Neural');
    await page.screenshot({path:'artifacts/modo-livre-v11153/sms-'+viewport.width+'.png'});
    await page.locator('#freeSmsBlock').click();
    assert.equal(await page.locator('#phoneScreen').getAttribute('data-current-view'),'free-summary');
    await page.locator('#freeSummaryNext').click();
+   await page.locator('#freeIntroStart').click({timeout:12000});
    await page.locator('#freeEventNotice').waitFor({state:'visible',timeout:5000});
+   await page.locator('#freeEventOpen').click();
+   assert.equal(await page.locator('#phoneScreen').getAttribute('data-current-view'),'free-sms');
+   assert.match(await page.locator('#freeSmsSender').innerText(),/Entrega pendente/);
+   await page.locator('#freeSmsBlock').click();
+   await page.locator('#freeSummaryNext').click();
+   await page.locator('#freeIntroStart').click({timeout:12000});
    await page.locator('#freeEventOpen').click();
    assert.equal(await page.locator('#phoneScreen').getAttribute('data-current-view'),'chat');
    assert.match(await page.locator('#scenarioTitle').innerText(),/Prima/);

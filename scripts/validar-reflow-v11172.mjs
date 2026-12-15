@@ -26,7 +26,9 @@ try {
           waitUntil:'domcontentloaded',timeout:30000
         });
         await page.waitForFunction(() => Boolean(window.EducaFreeView && window.EducaAccessibility), {timeout:20000});
-        await page.evaluate(mode => {
+await page.locator('#startGuestBtn').evaluate(button=>button.click());
+        await page.waitForFunction(()=>window.EducaFreeView.isGuestTraining());
+                await page.evaluate(mode => {
           if (mode !== 'normal') window.EducaAccessibility.update({text:mode});
           window.EducaFreeView.setView('bank-review');
         }, size);

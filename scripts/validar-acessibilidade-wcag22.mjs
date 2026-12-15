@@ -69,9 +69,9 @@ for(const engine of [chromium,webkit]){
    const context=await browser.newContext({viewport,hasTouch:viewport.width<1100,serviceWorkers:'block'});
    const page=await context.newPage();
    try{
-    await context.route('**/api/**',route=>{
+    await context.route('**/{api,auth}/**',route=>{
       const path=new URL(route.request().url()).pathname;
-      const data=path==='/api/conta'?{ok:true,name:'Participante',phone:'65000000000',level_token:'a'.repeat(64)}:{ok:true,atividades:[]};
+      const data=path==='/auth/whatsapp/request-code'?{ok:true,phone:'5565000000000',resend_cooldown_seconds:60}:(path==='/api/conta'||path==='/auth/whatsapp/verify-code')?{ok:true,name:'Participante',phone:'65000000000',level_token:'a'.repeat(64)}:{ok:true,atividades:[]};
       return route.fulfill({status:path==='/api/conta'?201:200,contentType:'application/json',body:JSON.stringify(data)});
     });
     await page.goto(base,{waitUntil:'domcontentloaded'});
@@ -82,6 +82,9 @@ for(const engine of [chromium,webkit]){
     await audit(page,'login',key);
     await page.locator('#quickPhone').fill('65000000000');
     await page.locator('#quickSaveBtn').click();
+    await page.locator('#returnCode').waitFor({state:'visible',timeout:12000});
+    await page.locator('#returnCode').fill('012345');
+    await page.locator('#returnCodeForm button[type=submit]').click();
     await page.waitForFunction(()=>document.querySelector('#phoneScreen').dataset.currentView==='learning');
     await page.waitForTimeout(1600);
     await audit(page,'learning',key);

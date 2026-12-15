@@ -1,7 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" aria-hidden="true">
-  <rect width="512" height="512" rx="112" fill="#fff"/>
-  <path d="M159 103 357 256 159 409Z" fill="#34A853"/>
-  <path d="M159 103 271 190 214 248 159 103Z" fill="#4285F4"/>
-  <path d="M214 264 271 322 159 409 159 264Z" fill="#EA4335"/>
-  <path d="M271 190 357 256 271 322 214 256Z" fill="#FBBC04"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" aria-hidden="true">
+<defs><linearGradient id="bg" x2="0" y2="1"><stop stop-color="#fff"/><stop offset="1" stop-color="#f7faff"/></linearGradient></defs>
+<rect width="512" height="512" rx="116" fill="url(#bg)"/>
+<path fill="#4285f4" d="M121 72q-11 8-11 31v306q0 22 11 31l190-184Z"/>
+<path fill="#34a853" d="M121 72q16-11 38 1l214 122-62 62Z"/>
+<path fill="#ea4335" d="M121 440q16 11 38-1l214-122-62-62Z"/>
+<path fill="#fbbc04" d="m372 194 63 36q34 25 0 52l-63 36-64-62Z"/>
 </svg>

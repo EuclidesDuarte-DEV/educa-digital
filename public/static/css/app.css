@@ -4094,3 +4094,21 @@ html.educa-fullscreen-active body:not(.prototype-focus) .hero-experience {
   #modulePathView .module-lesson-card { transition: none !important; }
 }
 
+
+/* Ícones vetoriais compartilhados entre a tela inicial e o Modo Livre. */
+#phoneScreen #homeView .launcher-grid .adaptive-icon,
+#phoneScreen #homeView .favorite-row button{
+  border-radius:23%!important;
+  background:transparent!important;
+  box-shadow:0 1px 2px rgb(12 34 70 / 18%),0 4px 8px -3px rgb(12 34 70 / 26%)!important;
+}
+#phoneScreen #homeView .launcher-grid .adaptive-icon img,
+#phoneScreen #homeView .favorite-row button img{
+  display:block; object-fit:contain!important; border-radius:23%!important;
+}
+#phoneScreen #homeView .app-tile>span:last-child{ text-align:center; text-wrap:balance; }
+#phoneScreen #homeView button:focus-visible{outline:3px solid #124da5!important;outline-offset:3px!important}
+#phoneScreen .android-view button[aria-label="QR code"]{
+  min-width:44px!important; min-height:44px!important;
+  display:inline-grid!important;place-items:center;
+}

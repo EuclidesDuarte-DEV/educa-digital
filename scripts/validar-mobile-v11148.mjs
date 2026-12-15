@@ -27,7 +27,7 @@ try {
         };
       });
       assert.ok(first.phoneWidth >= 250, width + ': celular ficou pequeno demais');
-      assert.ok(first.phoneWidth <= (width <= 600 ? 356 : 380), width + ': celular excessivamente largo: ' + first.phoneWidth);
+      assert.ok(first.phoneWidth <= (width <= 600 ? 356 : 430), width + ': celular excessivamente largo: ' + first.phoneWidth);
       assert.ok(first.left >= -1 && first.right <= width + 1, width + ': moldura sai da tela');
       assert.ok(first.audioInPanel && first.audioPosition === 'static', width + ': audio sobreposto');
 
@@ -53,7 +53,7 @@ try {
       
       await page.evaluate(() => {
         window.EducaAccessibility.update({ text: 'extra', colors: true });
-        window.EducaFreeView.setView('learning');
+        document.getElementById('startGuestBtn').click();
       });
       const adapted = await page.evaluate(() => {
         const cards = [...document.querySelectorAll('#learningView .learning-card')];

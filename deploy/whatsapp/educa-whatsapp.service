@@ -1,0 +1,35 @@
+[Unit]
+Description=Gateway WhatsApp do Educa+ Digital
+Wants=network-online.target
+After=network-online.target
+StartLimitIntervalSec=300
+StartLimitBurst=12
+
+[Service]
+Type=simple
+DynamicUser=yes
+WorkingDirectory=/opt/educa-digital
+StateDirectory=educa-whatsapp
+StateDirectoryMode=0700
+EnvironmentFile=/etc/educa-whatsapp/gateway.env
+Environment=NODE_ENV=production
+Environment=WHATSAPP_GATEWAY_HOST=127.0.0.1
+Environment=WHATSAPP_SESSION_DIR=/var/lib/educa-whatsapp/whatsapp-session
+ExecStart=/usr/bin/env node services/whatsappService/server.js
+Restart=always
+RestartSec=30s
+UMask=0077
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+NoNewPrivileges=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+LimitCORE=0
+CapabilityBoundingSet=
+
+[Install]
+WantedBy=multi-user.target

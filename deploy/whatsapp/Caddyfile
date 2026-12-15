@@ -1,0 +1,9 @@
+{$WHATSAPP_GATEWAY_DOMAIN} {
+    @internal path /internal/status /internal/health /internal/send /internal/disconnect /internal/reconnect
+    handle @internal {
+        reverse_proxy 127.0.0.1:3030
+    }
+    handle {
+        respond 404
+    }
+}

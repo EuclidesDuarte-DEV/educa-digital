@@ -1,8 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" aria-hidden="true">
-<rect width="512" height="512" rx="112" fill="#FFFFFF"/>
-<path d="M256 70c-92 0-166 74-166 166 0 119 166 226 166 226s166-107 166-226c0-92-74-166-166-166z" fill="#EA4335"/>
-<path d="M256 70c-92 0-166 74-166 166 0 39 18 82 48 122L256 240V70z" fill="#34A853"/>
-<path d="M256 70v170l118-118A165 165 0 0 0 256 70z" fill="#4285F4"/>
-<path d="M138 358c50 64 118 104 118 104s48-31 93-82L256 286 138 358z" fill="#FBBC04"/>
-<circle cx="256" cy="236" r="54" fill="#FFFFFF"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" aria-hidden="true">
+<defs><linearGradient id="bg" x2="0" y2="1"><stop stop-color="#fff"/><stop offset="1" stop-color="#f7faff"/></linearGradient></defs>
+<rect width="512" height="512" rx="116" fill="url(#bg)"/>
+<clipPath id="pin"><path d="M256 52a153 153 0 0 0-153 153c0 105 95 150 134 241q18 40 38 0c39-91 134-136 134-241A153 153 0 0 0 256 52Z"/></clipPath>
+<g clip-path="url(#pin)"><path fill="#34a853" d="M50 40h400v440H50z"/><path fill="#4285f4" d="M340 45 196 202 88 73V40Z"/><path fill="#fbbc04" d="M70 31 235 192 87 354Z"/><path fill="#ea4335" d="M70 40h260L228 151Z"/><path fill="#1a73e8" d="m397 114-250 269-34-48L368 69Z"/></g>
+<circle cx="256" cy="205" r="58" fill="#fff"/>
 </svg>

@@ -467,3 +467,11 @@ html.a11y-text-extra {
   #phoneScreen #whatsappView .whatsapp-surface {grid-template-rows:minmax(45px,auto) 39px auto 39px 37px minmax(0,1fr) 54px!important;}
   #phoneScreen #whatsappView .whatsapp-bottom {height:54px!important;min-height:54px!important;max-height:54px!important;}
 }
+
+/* Em telas estreitas, deixe também o filtro Grupos visível sem deslizar. */
+@container educa-wa-list (max-width: 343px) {
+  #phoneScreen #whatsappView .whatsapp-filters {
+    display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));
+    height:auto!important;gap:4px 6px!important;padding:2px 10px 4px!important;
+  }
+}

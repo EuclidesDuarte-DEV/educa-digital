@@ -20,24 +20,38 @@ async function setup(env){
  }
  await init.get(env.DB);
 }
-export async function issueLevelSession(env,userId){
+export async function issueLevelSession(env,userId,verified=false){
  // A sincronização de XP não deve impedir o login existente se D1 estiver indisponível.
  if(!env.DB?.batch||!userId)return undefined;
  try{
   await setup(env);
   const token=Array.from(crypto.getRandomValues(new Uint8Array(32)),x=>x.toString(16).padStart(2,'0')).join('');
   await sql(env,'DELETE FROM modo_livre_sessions WHERE usuario_id=? AND expires<=?',userId,now()).run();
-  await sql(env,'INSERT INTO modo_livre_sessions(token_hash,usuario_id,expires) VALUES(?,?,?)',await hash(token),userId,now()+90*86400).run();
+  await sql(env,'INSERT INTO modo_livre_sessions(token_hash,usuario_id,expires) VALUES(?,?,?)',await hash(verified?'otp:'+token:token),userId,now()+(verified?7:90)*86400).run();
   return token;
  }catch(_){return undefined;}
 }
-export async function levelProgressApi(request,env){
+export const sessionCookie = (value='') =>
+ `__Host-educa=${value}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=${value?604800:0}`;
+export async function verifiedSession(request,env,revoke=false){
+ const token=request.headers.get('cookie')?.match(/(?:^|;\s*)__Host-educa=([a-f0-9]{64})(?:;|$)/)?.[1];
+ if(!token)return null;
+ await setup(env);
+ const digest=await hash('otp:'+token);
+ if(revoke)return sql(env,'DELETE FROM modo_livre_sessions WHERE token_hash=?',digest).run();
+ return sql(env,`SELECT u.id,u.numero FROM modo_livre_sessions s JOIN usuarios u ON u.id=s.usuario_id
+  WHERE s.token_hash=? AND s.expires>?`,digest,now()).first();
+}
+export async function levelProgressApi(request,env,verifiedId){
+ let id=verifiedId;
+ if(!id){
  const token=request.headers.get('authorization')?.match(/^Bearer ([a-f0-9]{64})$/)?.[1];
  if(!token)return response({ok:false,message:'Entre novamente para sincronizar seu nível.'},401);
  await setup(env);
  const user=await sql(env,'SELECT usuario_id FROM modo_livre_sessions WHERE token_hash=? AND expires>?',await hash(token),now()).first();
  if(!user)return response({ok:false,message:'Sessão expirada. Entre novamente.'},401);
- const id=user.usuario_id;
+ id=user.usuario_id;
+ }
  if(request.method==='POST'){
   const length=Number(request.headers.get('content-length')||0);
   if(length>1024)return response({ok:false,message:'Evento grande demais.'},413);

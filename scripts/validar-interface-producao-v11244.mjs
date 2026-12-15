@@ -33,7 +33,8 @@ for(const engine of [chromium,webkit]){
     assert.ok(b.pointer.bottom<=b.spot.top-8,'balão sobre Banco');
     await page.screenshot({path:`artifacts/interface-producao/${engine.name()}-${name}-home.png`,animations:'disabled'});
     // Verificação visual da central sem criar conta nem alterar dados do servidor.
-    await page.evaluate(()=>{document.body.classList.add('prototype-focus');window.EducaFreeView.openLearningHub();});
+    await page.locator('#startGuestBtn').click();
+    assert.equal(await page.evaluate(()=>window.EducaFreeView.isGuestTraining()),true);
     await page.waitForFunction(()=>document.querySelector('#learningView').classList.contains('is-active'));
     await page.waitForTimeout(300);
     const order=await page.evaluate(()=>{
