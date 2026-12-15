@@ -56,11 +56,15 @@ const deletionHash=async code=>Array.from(new Uint8Array(await crypto.subtle.dig
 async function ensureDeletionKeys(env){
  await env.DB.prepare('CREATE TABLE IF NOT EXISTS privacy_deletion_keys (usuario_id INTEGER PRIMARY KEY REFERENCES usuarios(id) ON DELETE CASCADE, key_hash TEXT NOT NULL UNIQUE)').run();
 }
-export async function createDeletionCredential(env,userId){
+export async function registerWithDeletionCredential(env,name,phone){
  const code=Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('');
  await ensureDeletionKeys(env);
- // Nunca emitir ou substituir uma chave por meio do login demonstrativo.
- await env.DB.prepare('INSERT INTO privacy_deletion_keys(usuario_id,key_hash) VALUES(?,?)').bind(userId,await deletionHash(code)).run();
+ // O cadastro e a credencial são atômicos; um telefone já existente nunca recebe nova chave.
+ await env.DB.batch([
+ env.DB.prepare('INSERT INTO usuarios (nome,numero,ultimo_login) VALUES (?,?,CURRENT_TIMESTAMP)').bind(name,phone),
+ env.DB.prepare('INSERT INTO perfil_acessibilidade (usuario_id) SELECT id FROM usuarios WHERE numero=?').bind(phone),
+ env.DB.prepare('INSERT INTO privacy_deletion_keys(usuario_id,key_hash) SELECT id,? FROM usuarios WHERE numero=?').bind(await deletionHash(code),phone)
+ ]);
  return code;
 }
 export async function privacySelfDelete(request,env){
