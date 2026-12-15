@@ -15,6 +15,8 @@
   const exitFullscreen = $('#exitFullscreen');
   // V97: fixed viewport controls must not inherit phone-stage transforms.
   if (exitFullscreen && exitFullscreen.parentElement !== document.body) document.body.appendChild(exitFullscreen);
+  const pretestFullscreenLoginBtn = $('#pretestFullscreenLoginBtn');
+  if (pretestFullscreenLoginBtn && pretestFullscreenLoginBtn.parentElement !== document.body) document.body.appendChild(pretestFullscreenLoginBtn);
   const coachCard = $('#coachCard');
   const accountCard = $('#accountCard');
   const coachTitle = $('#coachTitle');
@@ -626,6 +628,7 @@
     const step = steps[viewName];
     const showStep = Boolean(isGuestPretest && accessMode !== 'registered' && trainingStarted && step);
     document.body.classList.toggle('pretest-in-progress', showStep);
+    document.body.classList.toggle('pretest-entry-available', pretestLocked());
     document.body.classList.toggle('educa-session-active', trainingStarted);
     if (pretestStepBar) pretestStepBar.hidden = !showStep;
     if (!showStep) return;
@@ -1432,10 +1435,11 @@
   }
 
   function openStartModal({ unlock = false, fromPretest = false, entry = false } = {}) {
-    if (pretestLocked() && trainingStarted && !pretestFinished) return blockPretestNavigation();
-    if (!startModal) return;
+    // A entrada explícita é uma escolha disponível em qualquer etapa. A
+    // restrição do pré-teste continua valendo para navegação dentro do simulador.
+    if (pretestLocked() && trainingStarted && !pretestFinished && !entry) return blockPretestNavigation();
+    if (!startModal || !startModal.hidden || (returnModal && !returnModal.hidden)) return;
     // V111.51: mesma entrada simples para usuários novos e antigos.
-    // Cadastro opcional; preserve o bloqueio do pré-teste enquanto ele estiver em andamento.
     if (startModalTitle) startModalTitle.textContent = 'Digite seu celular';
     if (startModalIntro) startModalIntro.textContent = 'O cadastro é opcional. Use o celular apenas se quiser salvar e retomar seu progresso.';
     if (startModalGuestBtn) {
@@ -2024,11 +2028,14 @@
   startModalGuestBtn?.addEventListener('click', () => {
     if (quickSaveBtn?.disabled || requestingReturnCode || confirmingReturnCode) return;
     if (accessMode === 'guest') { closeStartModal(); learningSaveProgressBtn?.focus(); return; }
-    if (pretestLocked() && trainingStarted && !pretestFinished) return blockPretestNavigation();
+    // O usuário pode escolher o modo convidado no diálogo de entrada,
+    // inclusive se ainda não concluiu o exercício de demonstração.
+    if (startModal?.hidden) return;
     startGuestTraining();
   });
   learningStartGuestBtn?.addEventListener('click', startGuestTraining);
-  $('#startNowBtn')?.addEventListener('click', () => {
+  function enterFromLanding() {
+    if (quickSaveBtn?.disabled || requestingReturnCode || confirmingReturnCode) return;
     const user = getRememberedUser();
     if (user?.name && user?.phone) {
       participantName = user.name; progressSaved = true; accessMode = 'registered';
@@ -2041,7 +2048,10 @@
       // Um único telefone para criar ou recuperar o treino.
       openStartModal({ entry: true });
     }
-  });
+  }
+  $('#startNowBtn')?.addEventListener('click', enterFromLanding);
+  $('#pretestQuickLoginBtn')?.addEventListener('click', enterFromLanding);
+  $('#pretestFullscreenLoginBtn')?.addEventListener('click', enterFromLanding);
   $('#closeStartModal')?.addEventListener('click', () => closeStartModal());
   $('#startBackdrop')?.addEventListener('click', () => closeStartModal());
   quickPhone?.addEventListener('input', () => {

@@ -9,6 +9,8 @@ on:
       - 'scripts/validar-home-responsive-v11238.mjs'
       - 'scripts/validar-pretest-isolation-v11267.mjs'
       - 'scripts/validar-moldura-preteste-v11304.mjs'
+      - 'scripts/validar-login-preteste-v11305.mjs'
+      - 'public/static/js/training.js'
       - 'public/static/css/home-fullscreen-parity-v11253.css'
       - 'scripts/validar-home-fullscreen-parity-v11253.mjs'
       - '.github/workflows/home-responsive-v11238.yml'
@@ -19,7 +21,7 @@ jobs:
     runs-on: ubuntu-24.04
     container:
       image: mcr.microsoft.com/playwright:v1.56.1-noble
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -35,6 +37,7 @@ jobs:
       - run: |
           python3 -m http.server 8789 --directory public >/tmp/home-server.log 2>&1 &
           node scripts/validar-moldura-preteste-v11304.mjs
+          node scripts/validar-login-preteste-v11305.mjs
           node scripts/validar-pretest-isolation-v11267.mjs
           node scripts/validar-home-responsive-v11238.mjs
       - uses: actions/upload-artifact@v4
