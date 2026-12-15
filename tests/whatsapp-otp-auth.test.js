@@ -372,11 +372,12 @@ test('Worker integra /auth/whatsapp/* com criação de usuário, compatibilidade
     assert.equal(ver1.status, 200);
     assert.equal(ver1.json.ok, true);
     assert.equal(ver1.json.name, 'Ana Maria');
-    assert.equal(ver1.json.phone, '5565999993333');
+    assert.equal(ver1.json.phone, '65999993333');
+    assert.match(ver1.json.deletion_code,/^[a-f0-9]{32}$/);
     assert.match(ver1.json.level_token, /^[a-f0-9]{64}$/);
     assert.ok(ver1.json.access_token);
 
-    const newUserRow = db.prepare('SELECT id, nome, numero FROM usuarios WHERE numero = ?').get('5565999993333');
+    const newUserRow = db.prepare('SELECT id, nome, numero FROM usuarios WHERE numero = ?').get('65999993333');
     assert.ok(newUserRow);
     assert.ok(
       db.prepare('SELECT usuario_id FROM perfil_acessibilidade WHERE usuario_id = ?').get(newUserRow.id)
