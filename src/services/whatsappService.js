@@ -78,7 +78,7 @@ export function createWhatsappService(env = {}, { fetchImpl = fetch, logger = co
       `Educa+ Digital: seu código de acesso é *${code}*. ` +
       `Ele expira em ${expiresInMinutes} minutos. Por segurança, nunca compartilhe este código.`;
 
-    if (devMode) {
+    if (devMode && (devFallbackEnabled || provider === 'console')) {
       logger.info(`[WhatsApp OTP][DEV] Código para ${phone}: ${code} (expira em ${expiresInMinutes} min)`);
     }
 

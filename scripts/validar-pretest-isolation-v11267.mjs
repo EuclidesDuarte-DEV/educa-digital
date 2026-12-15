@@ -47,6 +47,8 @@ for(const engine of [chromium,webkit]){
     await page.waitForFunction(()=>document.querySelector('#successView').classList.contains('is-active'));
     await page.waitForFunction(()=>!document.querySelector('#startModal').hidden);
     assert.equal(completions.length,0);
+    assert.ok(await page.locator('#startModalGuestBtn').isVisible());
+    assert.match(await page.locator('#phoneOnlyNotice').innerText(),/Você pode praticar sem informar o número/);
     await page.locator('#quickPhone').fill(phone);
     await page.locator('#quickSaveBtn').click();
     await page.locator('#returnCode').waitFor({state:'visible',timeout:12000});
@@ -86,6 +88,10 @@ for(const engine of [chromium,webkit]){
     assert.equal(await page.evaluate(()=>window.EducaFreeView.isGuestTraining()),true);
     await page.locator('#learningSaveProgressBtn').click();
     assert.equal(await page.locator('#quickPhone').inputValue(),'');
+    assert.ok(await page.locator('#startModalGuestBtn').isVisible());
+    assert.equal(await page.locator('#startModalGuestBtn').innerText(),'Continuar sem salvar');
+    await page.locator('#startModalGuestBtn').click();
+    assert.equal(await page.evaluate(()=>localStorage.getItem('educaRememberedUser')),savedAccount);
     console.log('PRETEST_ISOLATION_V11267_OK',engine.name(),viewport.width);
    }finally{await page.close();}
   }

@@ -1,7 +1,7 @@
 # Integração WhatsApp OTP — Educa+ Digital
 ## Windows (sem publicar segredos)
 1. Atualize o repositório e execute INICIAR_EDUCA_WHATSAPP.cmd. Node.js 20+ e npm são necessários. O comando prepara D1 local, inicia Baileys e Wrangler e abre http://127.0.0.1:8787/admin/whatsapp-connect.
-2. A senha de administrador é gerada localmente e fica em .env, na variável WHATSAPP_ADMIN_TOKEN; abra o arquivo localmente, não copie para GitHub, chats, URLs, prints ou logs. A chave interna WHATSAPP_GATEWAY_TOKEN é diferente e fica no servidor. O painel pede a senha e guarda somente em memória enquanto a aba está aberta.
+2. A senha de administrador é gerada localmente e fica em .env, na variável WHATSAPP_ADMIN_TOKEN; use COPIAR_TOKEN_ADMIN.cmd para copiar apenas a senha administrativa sem exibi-la no terminal (limpe o histórico da área de transferência após usar), ou abra o arquivo localmente. Não copie para GitHub, chats, URLs, prints ou logs. A chave interna WHATSAPP_GATEWAY_TOKEN é diferente e fica no servidor. O painel pede a senha e guarda somente em memória enquanto a aba está aberta.
 3. Use um número autorizado para o bot; em Dispositivos conectados no WhatsApp, escaneie o QR da sessão no painel protegido. Nunca compartilhe QR ou a pasta whatsapp-session.
 4. Para parar, Ctrl+C. O comando local não faz deploy. Nenhum OTP de produção deve aparecer em console; não habilite fallback.
 ## Produção Cloudflare

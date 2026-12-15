@@ -74,7 +74,7 @@ function createWorkerClient(envOverrides = {}) {
   };
 
   async function request(path, { method = 'GET', body, headers = {} } = {}) {
-    const req = new Request(`https://educa.example${path}`, {
+    const req = new Request(`http://127.0.0.1:8787${path}`, {
       method,
       headers: {
         ...(body !== undefined ? { 'content-type': 'application/json' } : {}),
@@ -429,7 +429,7 @@ test('Worker funciona com armazenamento em memória quando env.DB não está con
     };
 
     const reqRes = await worker.fetch(
-      new Request('https://educa.example/auth/whatsapp/request-code', {
+      new Request('http://127.0.0.1:8787/auth/whatsapp/request-code', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ phone: '65999995555' })
@@ -441,7 +441,7 @@ test('Worker funciona com armazenamento em memória quando env.DB não está con
     assert.ok(match);
 
     const verifyRes = await worker.fetch(
-      new Request('https://educa.example/auth/whatsapp/verify-code', {
+      new Request('http://127.0.0.1:8787/auth/whatsapp/verify-code', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ phone: '65999995555', code: match[1] })
@@ -717,4 +717,21 @@ test('interface de login está conectada aos endpoints /auth/whatsapp/* com reen
   assert.match(trainingJs, /\/auth\/whatsapp\/request-code/);
   assert.match(trainingJs, /\/auth\/whatsapp\/verify-code/);
   assert.match(trainingJs, /Reenviar código em \$\{remaining\}s/);
+});
+
+test('produção recusa fallback e console mesmo com flag indevida',async()=>{
+ const logs=[];const service=createWhatsappService({NODE_ENV:'production',OTP_DEV_FALLBACK:'true',WHATSAPP_PROVIDER:'console'},{logger:{info:(...args)=>logs.push(args),warn:(...args)=>logs.push(args)}});
+ const res=await service.sendOtpCode({phone:'5565999990000',code:'123456'});assert.equal(res.delivered,false);assert.equal(logs.length,0);
+});
+test('gateway não configurado não expõe status, QR ou envio',async()=>{
+ const server=createGatewayServer({manager:{getStatus(){assert.fail('acesso indevido');}},gatewayToken:'',adminToken:''});
+ await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+ try{const res=await fetch('http://127.0.0.1:'+server.address().port+'/internal/status');assert.equal(res.status,503);}finally{await new Promise(resolve=>server.close(resolve));}
+});
+test('Worker público sem segredos não aceita OTP de console nem login demonstrativo',async()=>{
+ const {db,env}=createWorkerClient();try{
+ const req=(path,body)=>new Request('https://educa.example'+path,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)});
+ assert.equal((await worker.fetch(req('/auth/whatsapp/request-code',{phone:'65999990000'}),env)).status,503);
+ assert.equal((await worker.fetch(req('/api/login/codigo',{phone:'65999990000'}),env)).status,403);
+ }finally{db.close();}
 });
