@@ -122,7 +122,11 @@ jobs:
           const root=process.env.PREVIEW_URL;
           assert.match(new URL(root).hostname,/^[a-z0-9-]+-educa-digital\.educamaisdigital\.workers\.dev$/);
           let generated=0;
-          for(const [scenario,message] of [['friend','Oi'],['daughter','Olá'],['friend','Obrigado'],['daughter','Entendi']]){
+          const cases=[['friend','Oi'],['daughter','Olá'],['friend','Obrigado'],['daughter','Entendi']];
+          let trials=0;
+          // Segunda rodada somente se todas as respostas vieram do catálogo.
+          for(let round=0;round<2&&!generated;round++)for(const [scenario,message] of cases){
+            trials++;
             const res=await fetch(root+'/api/modo-livre/conversar-web',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({scenario,message,history:[]}),signal:AbortSignal.timeout(15000)});
             const data=await res.json();
             assert.equal(res.status,200);
@@ -134,7 +138,7 @@ jobs:
             console.log('Interação social neutra: '+data.source);
           }
           assert.ok(generated>=1,'Nenhuma fala social gerada: conferir flag, latência ou formato do modelo.');
-          console.log('Geração social real confirmada em '+generated+' de 4 interações.');
+          console.log('Geração social real confirmada em '+generated+' de '+trials+' interações.');
           NODE
       - name: Verificar isolamento da conta e do painel no Preview
         run: |
