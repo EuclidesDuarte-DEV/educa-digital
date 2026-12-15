@@ -17,15 +17,27 @@ try {
   const name=viewport.width+'x'+viewport.height;
   const page=await browser.newPage({viewport});
   try{
+   // A sessão fictícia prepara o Modo Livre sem contornar a proteção do pré-teste.
+   await page.addInitScript(()=>{
+    const phone='65900000001';
+    localStorage.setItem('educaRememberedUser',JSON.stringify({name:'Participante',phone,levelToken:'a'.repeat(64)}));
+    localStorage.setItem('educaWebModoLivreNivelV11182:account:'+phone,JSON.stringify({xp:220,confirmed:220,pending:[]}));
+   });
+   await page.route('**/api/modo-livre/nivel',route=>route.fulfill({json:{ok:true,xp:220}}));
    await page.route('**/api/modo-livre/conversar-web',r=>r.abort());
    await page.goto('http://127.0.0.1:8789/html/',{waitUntil:'domcontentloaded',timeout:30000});
    await page.waitForFunction(()=>window.EducaFreeView&&window.EducaFreeMode&&
       document.documentElement.dataset.educaPlatform==='web',null,{timeout:15000});
    await page.evaluate(()=>{
+    document.body.classList.remove('landing-pretest-active','guide-focus-active');
+    const guide=document.querySelector('#guideOverlay');if(guide)guide.hidden=true;
+    if(!window.EducaFreeView.canFreeMode())throw Error('Sessão fictícia não preparada: pré-teste ainda bloqueia o Modo Livre');
     window.EducaFreeView.isTraining=()=>true;
     window.EducaFreeMode.start();
     window.EducaFreeView.setView('whatsapp');
+    window.EducaFreeMode.triggerEvent();
    });
+   await page.waitForFunction(()=>document.querySelector('#phoneScreen')?.dataset.currentView==='whatsapp'&&document.querySelector('#phoneScreen')?.classList.contains('free-active'),null,{timeout:5000});
    await page.locator('#whatsappView [data-free-scenario="family-photo"]').click({timeout:8000});
    const image=page.locator('#chatWallpaper .free-training-photo img');
    await image.waitFor({state:'visible',timeout:5000});
@@ -82,7 +94,10 @@ try {
    await page.locator('#freeOriginalSend').click({timeout:5000});
    await page.waitForFunction(()=>document.querySelector('#freeSummaryTitle')?.textContent.includes('Você perdeu 15 pontos'),null,{timeout:2000});
    await page.locator('#freeSummaryNext').click();
-   await page.waitForFunction(()=>document.querySelector('#phoneScreen')?.dataset.currentView==='free-video',null,{timeout:3500});
+   await page.waitForFunction(()=>document.querySelector('#phoneScreen')?.dataset.currentView==='free-intro',null,{timeout:3500});
+   assert.equal(await page.locator('#freeIntroChannel').innerText(),'Videochamada');
+   await page.locator('#freeIntroStart').click({timeout:10000});
+   await page.waitForFunction(()=>document.querySelector('#phoneScreen')?.dataset.currentView==='free-video',null,{timeout:5000});
    console.log('OK '+name+' '+JSON.stringify({img:m.photoH,bubble:m.bubbleW,focus,zoom:hd}));
   }finally{await page.close();}
  }

@@ -203,6 +203,7 @@
             Praticar como convidado
           </button>
           <span class="hero-action-note" id="heroActionNote">Sem cadastro</span>
+          <a href="/privacidade.html" style="text-decoration:underline;color:inherit;font-size:1rem;padding:8px">Privacidade e meus dados (LGPD)</a>
         </div>
       </div>
 
@@ -425,12 +426,13 @@
                     <p id="learningGuestNote" hidden>Você está no Modo Convidado. Entre para salvar as atividades guiadas que já concluiu nesta visita.</p>
                     <button id="learningSaveProgressBtn" type="button" class="learning-save-optional" hidden>Entrar e salvar meu progresso</button>
                     <button id="learningStartGuestBtn" type="button" class="learning-save-optional" hidden>Praticar como convidado</button>
+                    <a href="/privacidade.html" target="_blank" rel="noopener" style="display:block;padding:10px;text-decoration:underline;color:inherit;font-size:1rem">Privacidade e excluir minha conta (abre nova aba)</a>
                   </div>
                   <label class="free-learning-consent" style="display:flex;gap:10px;align-items:flex-start;max-width:100%;font-size:0.82rem;line-height:1.4;padding:12px 8px">
                     <input type="checkbox" id="freeLearningConsent" style="margin-top:3px;width:19px;height:19px;flex:none">
                     <span><strong>Melhorar os treinos com a comunidade (opcional).</strong>
                     Compartilhar apenas contagens anônimas de decisões e dúvidas simuladas.
-                    Não guardamos mensagens, áudio, telefone ou dados bancários.</span>
+                    Esse compartilhamento de contagens não inclui mensagens, áudio, telefone ou dados bancários.</span>
                   </label>
                   <label class="free-example-consent" style="display:flex;gap:10px;align-items:flex-start;max-width:100%;font-size:0.82rem;line-height:1.4;padding:8px 8px 14px">
                     <input type="checkbox" id="freeExampleConsent" style="margin-top:3px;width:19px;height:19px;flex:none">
@@ -1386,13 +1388,14 @@
         <button class="start-close" id="closeStartModal" type="button" aria-label="Fechar">×</button>
         <span class="modal-kicker" id="startModalKicker">ENTRAR NO EDUCA+</span>
         <h2 id="startModalTitle">Digite seu celular</h2>
-        <p class="start-modal-intro" id="startModalIntro">Para começar ou continuar seu treino.</p>
+        <p class="start-modal-intro" id="startModalIntro">O cadastro é opcional. Use o celular apenas se quiser salvar e retomar seu progresso.</p>
         <form id="quickStartForm" class="quick-start-form" novalidate>
           <label for="quickPhone">
             <span>Celular com DDD</span>
             <input id="quickPhone" name="quickPhone" type="tel" inputmode="numeric" autocomplete="tel-national" maxlength="16" required placeholder="(65) 99999-9999" aria-describedby="phoneOnlyNotice">
           </label>
-          <p class="quick-start-trust" id="phoneOnlyNotice">Não precisa informar nome ou senha.</p>
+          <p class="quick-start-trust" id="phoneOnlyNotice">O número com DDD fica associado ao seu progresso de treino no Educa+. Não pedimos CPF, senha ou dados bancários. Você pode praticar sem informar o número.</p>
+          <a href="/privacidade.html" target="_blank" rel="noopener" style="text-decoration:underline;color:inherit;font-size:1rem">Política de privacidade e direitos LGPD (abre nova aba)</a>
           <p class="quick-start-message" id="quickStartMessage" hidden role="alert" aria-live="polite"></p>
           <button class="quick-start-primary" id="quickSaveBtn" type="submit">Continuar <span aria-hidden="true">→</span></button>
           <button class="quick-start-secondary" id="startModalGuestBtn" type="button" hidden>Continuar como convidado</button>
@@ -1408,7 +1411,7 @@
         <section id="returnPhoneStep">
           <span class="modal-kicker">CONTINUAR MEU TREINO</span>
           <h2 id="returnModalTitle">Vamos encontrar seu progresso.</h2>
-          <p>Digite o celular que você usou antes.</p>
+          <p>Digite o celular que você usou para guardar seu progresso. O código deste protótipo não confirma a posse do número.</p>
           <form id="returnPhoneForm" class="return-form" novalidate>
             <label>
               <span>Seu celular</span>
@@ -1446,11 +1449,11 @@
         <button class="info-close" id="closeInfoModal" type="button" aria-label="Fechar">×</button>
         <span class="modal-kicker">COMO FUNCIONA</span>
         <h2 id="infoModalTitle">Primeiro você experimenta.</h2>
-        <p>Experimente as atividades. Para guardar seu progresso, basta informar um celular com DDD neste protótipo.</p>
+        <p>Você pode experimentar as atividades como convidado, sem telefone. Se quiser guardar seu progresso para outra visita, informe um celular com DDD.</p>
         <ul class="info-steps">
           <li><b>1</b><span>Toque em <strong>Começar agora</strong>.</span></li>
-          <li><b>2</b><span>Informe apenas <strong>seu celular com DDD</strong>.</span></li>
-          <li><b>3</b><span>Pratique no celular de treino e volte depois do mesmo ponto.</span></li>
+          <li><b>2</b><span>Escolha <strong>Praticar como convidado</strong> ou entre com seu celular para salvar o progresso.</span></li>
+          <li><b>3</b><span>Pratique no celular de treino. Com cadastro, você pode retomar seu progresso depois.</span></li>
         </ul>
         <button class="info-confirm" id="infoConfirmBtn" type="button">Entendi</button>
       </div>
@@ -1477,7 +1480,7 @@
         <button class="skip-account-btn" id="skipAccount" type="button">Continuar sem conta</button>
       </form>
       <div class="account-message" id="accountMessage" hidden></div>
-      <p class="privacy-note">Este é um protótipo educativo: o código demonstrativo não comprova quem possui o telefone.</p>
+      <p class="privacy-note">Este é um protótipo educativo: o código demonstrativo não comprova quem possui o telefone. <a href="/privacidade.html" target="_blank" rel="noopener">Leia a política de privacidade (LGPD)</a>.</p>
     </section>
   </main>
 
@@ -1485,7 +1488,7 @@
   <script src="/static/js/accessibility.js?v=11148&neural=11261&guide=11262"></script>
   <script src="/static/js/accessibility-external.js?v=11150&nativeheader=11231"></script>
   <script src="/static/js/android-bridge.js"></script>
-  <script src="/static/js/training.js?v=11155&layout=11172&guide=11241&voice=11262&account=11263&pretest=11267&mobilefull=11277&fullscreen=11283&keyboard=11289&guest=11294"></script>
+  <script src="/static/js/training.js?v=11155&layout=11172&guide=11241&voice=11262&account=11263&pretest=11267&mobilefull=11277&fullscreen=11283&keyboard=11289&guest=11294&privacy=20261215&selfdelete=11298"></script>
   <script src="/static/js/onboarding.js?v=11149&guest=11293"></script>
   <script src="/static/js/free-mode.js?v=11189&patch=11189&warm=11195&neural=11196&examples=11197&naturalvoice=11202&summaryscroll=11208&score=11210&familyphoto=11212&flow=11214&cleanchat=11229&guard=11251&arrivals=11257&callvoice=11261&contacts=11263&pretest=11267&chat=11269&intro=11278&story=11281&design=11282&facts=1"></script>
 <script src="/static/js/web-contact-profile-v11214.js?v=11214&contacts=11263&visibility=1"></script>

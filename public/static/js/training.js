@@ -1435,10 +1435,13 @@
     if (pretestLocked() && trainingStarted && !pretestFinished) return blockPretestNavigation();
     if (!startModal) return;
     // V111.51: mesma entrada simples para usuários novos e antigos.
-    // Apenas telefone e um botão. A identificação da conta é automática.
+    // Cadastro opcional; preserve o bloqueio do pré-teste enquanto ele estiver em andamento.
     if (startModalTitle) startModalTitle.textContent = 'Digite seu celular';
-    if (startModalIntro) startModalIntro.textContent = 'Entre com seu celular para salvar e retomar o treino.';
-    if (startModalGuestBtn) startModalGuestBtn.hidden = !fromPretest;
+    if (startModalIntro) startModalIntro.textContent = 'O cadastro é opcional. Use o celular apenas se quiser salvar e retomar seu progresso.';
+    if (startModalGuestBtn) {
+      startModalGuestBtn.hidden = !(fromPretest || accessMode === 'guest' || (entry && accessMode === 'pretest'));
+      startModalGuestBtn.textContent = accessMode === 'guest' ? 'Continuar sem salvar' : 'Continuar como convidado';
+    }
     const kicker = $('#startModalKicker');
     if (kicker) kicker.textContent = 'ENTRAR NO EDUCA+';
     if (quickSaveBtn) quickSaveBtn.textContent = 'Continuar';
@@ -1448,7 +1451,11 @@
     startModal.setAttribute('aria-hidden', 'false');
     document.body.style.overflow = 'hidden';
     if (quickStartMessage) quickStartMessage.hidden = true;
-    window.setTimeout(() => quickPhone?.focus(), 120);
+    window.setTimeout(() => {
+      if (startModal.hidden) return;
+      if (startModalGuestBtn && !startModalGuestBtn.hidden) startModalGuestBtn.focus();
+      else quickPhone?.focus();
+    }, 120);
   }
 
   function closeStartModal() {
@@ -2014,7 +2021,12 @@
     learningGreeting?.focus({ preventScroll: true });
   }
   startGuestBtn?.addEventListener('click', startGuestTraining);
-  startModalGuestBtn?.addEventListener('click', startGuestTraining);
+  startModalGuestBtn?.addEventListener('click', () => {
+    if (quickSaveBtn?.disabled || requestingReturnCode || confirmingReturnCode) return;
+    if (accessMode === 'guest') { closeStartModal(); learningSaveProgressBtn?.focus(); return; }
+    if (pretestLocked() && trainingStarted && !pretestFinished) return blockPretestNavigation();
+    startGuestTraining();
+  });
   learningStartGuestBtn?.addEventListener('click', startGuestTraining);
   $('#startNowBtn')?.addEventListener('click', () => {
     const user = getRememberedUser();
@@ -2047,7 +2059,7 @@
       const response = await fetch('/api/conta', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ phone })
+        body: JSON.stringify({ phone, privacy_self_delete:true })
       });
       const data = await response.json();
       if (!response.ok && data.needs_login) {
@@ -2060,6 +2072,11 @@
         return showQuickStartMessage(data.message || 'Não foi possível salvar agora.', 'error');
       }
       saveRememberedUser(data.name || 'Participante', data.phone || digits, data.level_token);
+      if (/^[a-f0-9]{32}$/.test(data.deletion_code || '')) {
+        try { localStorage.setItem('educaDeletionKey:'+String(data.phone || digits).replace(/\D/g,''),data.deletion_code); }
+        catch (_) {}
+        window.alert('Guarde seu código privado de exclusão em local seguro:\n\n'+data.deletion_code+'\n\nEle permite excluir sua conta sem depender da equipe. Não compartilhe este código.');
+      }
       isGuestPretest = false;
       await loadServerProgress(data.phone || digits);
       showQuickStartMessage(data.message || 'Seu progresso foi salvo.', 'success');
@@ -3253,7 +3270,7 @@
     if (digits.length < 10 || digits.length > 11) return show('Digite seu celular com DDD.', 'error');
     submit.disabled = true; submit.textContent = 'Verificando...';
     try {
-      const response = await fetch('/api/conta', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({phone:digits}) });
+      const response = await fetch('/api/conta', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({phone:digits,privacy_self_delete:true}) });
       const data = await response.json();
       if (!response.ok && data.needs_login) {
         await openExistingAccountCode(digits);
@@ -3262,6 +3279,11 @@
       }
       if (!response.ok) return show(data.message || 'Não foi possível criar sua conta.', 'error');
       saveRememberedUser(data.name || 'Participante', data.phone || digits, data.level_token);
+      if (/^[a-f0-9]{32}$/.test(data.deletion_code || '')) {
+        try { localStorage.setItem('educaDeletionKey:'+String(data.phone || digits).replace(/\D/g,''),data.deletion_code); }
+        catch (_) {}
+        window.alert('Guarde seu código privado de exclusão em local seguro:\n\n'+data.deletion_code+'\n\nEle permite excluir sua conta sem depender da equipe. Não compartilhe este código.');
+      }
       accountCard.hidden = true;
       await loadServerProgress(data.phone || digits);
       startTraining({ focus: true, boot: true });
