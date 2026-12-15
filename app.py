@@ -85,7 +85,11 @@ def digits(value):
 
 
 def valid_phone(phone):
-    return len(phone) in (10, 11)
+    if len(phone) in (10, 11):
+        return int(phone[:2]) >= 11
+    if len(phone) in (12, 13) and phone.startswith("55"):
+        return int(phone[2:4]) >= 11
+    return False
 
 
 def read_body():
@@ -101,7 +105,23 @@ def one(sql, *params):
 
 
 def user_from_phone(phone):
+    candidates = [phone]
+    if len(phone) in (10, 11):
+        candidates.append(f"55{phone}")
+    elif len(phone) in (12, 13) and phone.startswith("55"):
+        candidates.append(phone[2:])
+    if len(candidates) == 2:
+        return one(
+            "SELECT id,nome,numero FROM usuarios WHERE numero IN (?,?) ORDER BY CASE WHEN numero=? THEN 0 ELSE 1 END LIMIT 1",
+            candidates[0],
+            candidates[1],
+            phone,
+        )
     return one("SELECT id,nome,numero FROM usuarios WHERE numero=?", phone)
+
+
+from services.whatsapp_otp_flask import create_whatsapp_otp_blueprint
+app.register_blueprint(create_whatsapp_otp_blueprint(BASE_DIR, db, read_body))
 
 
 @app.errorhandler(BadRequest)

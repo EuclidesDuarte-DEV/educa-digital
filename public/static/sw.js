@@ -21,7 +21,7 @@ self.addEventListener('fetch', event => {
   if (event.request.method !== 'GET') return;
   const url = new URL(event.request.url);
   // Nunca armazenar respostas de conta, código ou dados personalizados.
-  if (url.origin !== self.location.origin || url.pathname.startsWith('/api/')) return;
+  if (url.origin !== self.location.origin || url.pathname.startsWith('/api/') || url.pathname.startsWith('/auth/') || url.pathname.startsWith('/admin/')) return;
   // Não colocar clipes de voz/vídeo no CacheStorage nem duplicar mídia em
   // memória. As respostas Range/áudio continuam sob controle do navegador.
   if (event.request.headers.has('Range') || ['video','audio'].includes(event.request.destination) ||

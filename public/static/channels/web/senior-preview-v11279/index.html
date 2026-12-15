@@ -1394,7 +1394,7 @@
             <span>Celular com DDD</span>
             <input id="quickPhone" name="quickPhone" type="tel" inputmode="numeric" autocomplete="tel-national" maxlength="16" required placeholder="(65) 99999-9999" aria-describedby="phoneOnlyNotice">
           </label>
-          <p class="quick-start-trust" id="phoneOnlyNotice">O número com DDD fica associado ao seu progresso de treino no Educa+. Não pedimos CPF, senha ou dados bancários. Você pode praticar sem informar o número.</p>
+          <p class="quick-start-trust" id="phoneOnlyNotice">Enviaremos um código de 6 dígitos pelo WhatsApp para salvar seu progresso. Você pode praticar sem informar o número.</p>
           <a href="/privacidade.html" target="_blank" rel="noopener" style="text-decoration:underline;color:inherit;font-size:1rem">Política de privacidade e direitos LGPD (abre nova aba)</a>
           <p class="quick-start-message" id="quickStartMessage" hidden role="alert" aria-live="polite"></p>
           <button class="quick-start-primary" id="quickSaveBtn" type="submit">Continuar <span aria-hidden="true">→</span></button>
@@ -1418,14 +1418,14 @@
               <input id="returnPhone" type="tel" inputmode="tel" autocomplete="tel" placeholder="(63) 99999-9999">
             </label>
             <p class="return-message" id="returnPhoneMessage" hidden></p>
-            <button class="return-primary" type="submit">Mostrar código de treino</button>
+            <button class="return-primary" type="submit">Receber código no WhatsApp</button>
           </form>
         </section>
 
         <section id="returnCodeStep" hidden>
-          <span class="modal-kicker">SÓ MAIS UM PASSO</span>
-          <h2>Digite o código de demonstração.</h2>
-          <p>Para esta demonstração, o código aparece na própria tela. Não é uma verificação real de telefone e nenhum SMS será enviado.</p>
+          <span class="modal-kicker">CONFIRMAÇÃO NO WHATSAPP</span>
+          <h2>Digite o código enviado no WhatsApp.</h2>
+          <p>Enviamos um código de 6 dígitos para <strong id="otpTargetPhone">seu celular</strong>. Ele vale por 5 minutos.</p>
           <div class="demo-code" id="demoCodeBox" hidden>
             <small>Código mostrado somente neste treino:</small>
             <strong id="demoCodeValue">000000</strong>
@@ -1436,7 +1436,8 @@
               <input id="returnCode" aria-describedby="returnCodeMessage" class="code-input" type="text" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="_ _ _ _ _ _">
             </label>
             <p class="return-message" id="returnCodeMessage" role="alert" aria-live="polite" hidden></p>
-            <button class="return-primary" type="submit">Continuar meu treino</button>
+            <button class="return-primary" type="submit">Confirmar código</button>
+            <button class="return-secondary" id="resendCodeBtn" type="button">Reenviar código</button>
             <button class="return-secondary" id="changePhoneBtn" type="button">Corrigir número</button>
           </form>
         </section>
@@ -1475,8 +1476,8 @@
       <h2>Gostou? Quer continuar aprendendo?</h2>
       <p>Digite só seu celular com DDD para guardar seu progresso e continuar depois.</p>
       <form id="accountForm" class="basic-account-form" novalidate>
-        <label><span>Seu celular com DDD</span><input id="accountPhone" name="phone" type="tel" inputmode="numeric" maxlength="16" autocomplete="tel-national" placeholder="(65) 99999-9999" required><small>Neste protótipo, você pode continuar com um código demonstrativo.</small></label>
-        <button class="create-account-btn" type="submit">Quero continuar aprendendo</button>
+        <label><span>Seu celular com DDD</span><input id="accountPhone" name="phone" type="tel" inputmode="numeric" maxlength="16" autocomplete="tel-national" placeholder="(65) 99999-9999" required><small>Enviaremos um código de 6 dígitos no WhatsApp para confirmar.</small></label>
+        <button class="create-account-btn" type="submit">Receber código no WhatsApp</button>
         <button class="skip-account-btn" id="skipAccount" type="button">Continuar sem conta</button>
       </form>
       <div class="account-message" id="accountMessage" hidden></div>
@@ -1488,7 +1489,7 @@
   <script src="/static/js/accessibility.js?v=11148&neural=11261&guide=11262"></script>
   <script src="/static/js/accessibility-external.js?v=11150&nativeheader=11231"></script>
   <script src="/static/js/android-bridge.js"></script>
-  <script src="/static/js/training.js?v=11155&layout=11172&guide=11241&voice=11262&account=11263&pretest=11267&mobilefull=11277&fullscreen=11283&keyboard=11289&guest=11294&privacy=20261215&selfdelete=11298"></script>
+  <script src="/static/js/training.js?v=11155&layout=11172&guide=11241&voice=11262&account=11263&pretest=11267&mobilefull=11277&fullscreen=11283&keyboard=11289&guest=11294&privacy=20261215&selfdelete=11298&waotp=2"></script>
   <script src="/static/js/onboarding.js?v=11149&guest=11293"></script>
   <script src="/static/js/free-mode.js?v=11189&patch=11189&warm=11195&neural=11196&examples=11197&naturalvoice=11202&summaryscroll=11208&score=11210&familyphoto=11212&flow=11214&cleanchat=11229&guard=11251&arrivals=11257&callvoice=11261&contacts=11263&pretest=11267&chat=11269&intro=11278&story=11281&design=11282&facts=1"></script>
 <script src="/static/js/web-contact-profile-v11214.js?v=11214&contacts=11263&visibility=1"></script>

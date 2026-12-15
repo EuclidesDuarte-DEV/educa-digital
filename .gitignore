@@ -43,3 +43,7 @@ _trabalho_local/
 .dev.vars
 lia_motor/.motor.vars.local
 lia_motor/generated/
+
+# Sessao local do WhatsApp (Baileys / wwebjs)
+whatsapp-session/
+.wwebjs_auth/

@@ -14,8 +14,8 @@ test('V111.47: telefone é o único campo obrigatório no cadastro principal',()
  const start=html.split('<form id="quickStartForm"')[1].split('</form>')[0];
  assert.match(start,/id="quickPhone"/);
  assert.doesNotMatch(start,/id="quickName"|name="quickName"/);
- assert.match(training,/body: JSON\.stringify\(\{ phone \}\)/);
- assert.match(training,/data\.needs_login/);
+ assert.match(training,/body: JSON\.stringify\(\{ phone: normalized \}\)/);
+ assert.match(training,/\/auth\/whatsapp\/request-code/);
 });
 test('V111.47: leitura automática no guia, com desligamento e sem afetar motor LIA',()=>{
  assert.match(a11y,/reading: true, configured: false/);
