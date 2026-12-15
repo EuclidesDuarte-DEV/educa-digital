@@ -51,3 +51,36 @@ export async function privacyAdminDelete(request,env){
  if(!result[0]?.meta?.changes&&!result[1]?.meta?.changes)return json({ok:false,message:'Solicitação não encontrada ou encerrada.'},404);
  return json({ok:true,account_deleted:result[0]?.meta?.changes===1,message:'Pedido encerrado no banco ativo. Verifique cópias e dados locais conforme a política de retenção.'});
 }
+
+const deletionHash=async code=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(code))),b=>b.toString(16).padStart(2,'0')).join('');
+async function ensureDeletionKeys(env){
+ await env.DB.prepare('CREATE TABLE IF NOT EXISTS privacy_deletion_keys (usuario_id INTEGER PRIMARY KEY REFERENCES usuarios(id) ON DELETE CASCADE, key_hash TEXT NOT NULL UNIQUE)').run();
+}
+export async function createDeletionCredential(env,userId){
+ const code=Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('');
+ await ensureDeletionKeys(env);
+ // Nunca emitir ou substituir uma chave por meio do login demonstrativo.
+ await env.DB.prepare('INSERT INTO privacy_deletion_keys(usuario_id,key_hash) VALUES(?,?)').bind(userId,await deletionHash(code)).run();
+ return code;
+}
+export async function privacySelfDelete(request,env){
+ if(request.headers.get('origin')&&request.headers.get('origin')!==new URL(request.url).origin)return json({ok:false,message:'Origem não permitida.'},403);
+ if(!/^application\/json(?:;|$)/i.test(request.headers.get('content-type')||''))return json({ok:false,message:'Formato inválido.'},415);
+ if(Number(request.headers.get('content-length')||0)>2048)return json({ok:false,message:'Solicitação muito grande.'},413);
+ const body=await request.text();if(body.length>2048)return json({ok:false,message:'Solicitação muito grande.'},413);
+ let data;try{data=JSON.parse(body);}catch{return json({ok:false,message:'Solicitação inválida.'},400);}
+ const phone=data?.phone,code=typeof data?.deletion_code==='string'?data.deletion_code.trim().toLowerCase():'';
+ if(typeof phone!=='string'||!/^\d{10,11}$/.test(phone)||! /^[a-f0-9]{32}$/.test(code)||data?.confirm!==true||data?.confirm_again!==true)return json({ok:false,message:'Informe o código privado e confirme a exclusão duas vezes.'},400);
+ if(!env.DB)return json({ok:false,message:'Banco indisponível.'},503);
+ // A autorização é independente do login demonstrativo e tem 128 bits aleatórios.
+ await ensureDeletionKeys(env);
+ await env.DB.prepare("CREATE TABLE IF NOT EXISTS privacy_requests (id TEXT PRIMARY KEY,phone TEXT NOT NULL,action TEXT NOT NULL CHECK(action IN ('delete','access','correct','revoke')),created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,UNIQUE(phone,action))").run();
+ const hash=await deletionHash(code);
+ const condition='EXISTS (SELECT 1 FROM usuarios u JOIN privacy_deletion_keys k ON k.usuario_id=u.id WHERE u.numero=? AND k.key_hash=?)';
+ const result=await env.DB.batch([
+ env.DB.prepare('DELETE FROM privacy_requests WHERE phone=? AND '+condition).bind(phone,phone,hash),
+ env.DB.prepare('DELETE FROM usuarios WHERE numero=? AND '+condition).bind(phone,phone,hash)
+ ]);
+ if(result[1]?.meta?.changes!==1)return json({ok:false,message:'Não foi possível confirmar o código privado. Confira os dados ou solicite ajuda.'},403);
+ return json({ok:true,message:'Sua conta e os registros vinculados no banco ativo foram excluídos. Cópias de segurança seguem a política de retenção.'});
+}
