@@ -67,6 +67,28 @@ export async function registerWithDeletionCredential(env,name,phone){
  ]);
  return code;
 }
+async function sessionDigest(request){
+ const token=request.headers.get('authorization')?.match(/^Bearer ([a-f0-9]{64})$/)?.[1];
+ return token?deletionHash(token):null;
+}
+async function privacyOwner(request,env){
+ const digest=await sessionDigest(request);
+ if(!digest||!env.DB)return null;
+ const owner=await env.DB.prepare('SELECT u.id,u.numero FROM modo_livre_sessions s JOIN usuarios u ON u.id=s.usuario_id WHERE s.token_hash=? AND s.expires>?').bind(digest,Math.floor(Date.now()/1000)).first();
+ return owner?{...owner,digest}:null;
+}
+export async function privacySession(request,env){
+ if(request.headers.get('origin')&&request.headers.get('origin')!==new URL(request.url).origin)return json({ok:false,message:'Origem não permitida.'},403);
+ const owner=await privacyOwner(request,env);
+ if(!owner)return json({ok:false,message:'Entre na sua conta.'},401);
+ return json({ok:true,phone:owner.numero});
+}
+export async function privacyLogout(request,env){
+ if(request.headers.get('origin')&&request.headers.get('origin')!==new URL(request.url).origin)return json({ok:false,message:'Origem não permitida.'},403);
+ const digest=await sessionDigest(request);
+ if(digest&&env.DB)await env.DB.prepare('DELETE FROM modo_livre_sessions WHERE token_hash=?').bind(digest).run();
+ return json({ok:true});
+}
 export async function privacySelfDelete(request,env){
  if(request.headers.get('origin')&&request.headers.get('origin')!==new URL(request.url).origin)return json({ok:false,message:'Origem não permitida.'},403);
  if(!/^application\/json(?:;|$)/i.test(request.headers.get('content-type')||''))return json({ok:false,message:'Formato inválido.'},415);
@@ -76,14 +98,17 @@ export async function privacySelfDelete(request,env){
  const phone=data?.phone,code=typeof data?.deletion_code==='string'?data.deletion_code.trim().toLowerCase():'';
  if(typeof phone!=='string'||!/^\d{10,11}$/.test(phone)||! /^[a-f0-9]{32}$/.test(code)||data?.confirm!==true||data?.confirm_again!==true)return json({ok:false,message:'Informe o código privado e confirme a exclusão duas vezes.'},400);
  if(!env.DB)return json({ok:false,message:'Banco indisponível.'},503);
- // A autorização é independente do login demonstrativo e tem 128 bits aleatórios.
+ const owner=await privacyOwner(request,env);
+ if(!owner)return json({ok:false,message:'Entre na sua conta antes de excluir.'},401);
+ if(owner.numero!==phone)return json({ok:false,message:'Você só pode excluir sua própria conta.'},403);
+ // A sessão demonstrativa não comprova posse do telefone: a chave privada continua obrigatória.
  await ensureDeletionKeys(env);
  await env.DB.prepare("CREATE TABLE IF NOT EXISTS privacy_requests (id TEXT PRIMARY KEY,phone TEXT NOT NULL,action TEXT NOT NULL CHECK(action IN ('delete','access','correct','revoke')),created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,UNIQUE(phone,action))").run();
  const hash=await deletionHash(code);
- const condition='EXISTS (SELECT 1 FROM usuarios u JOIN privacy_deletion_keys k ON k.usuario_id=u.id WHERE u.numero=? AND k.key_hash=?)';
+ const condition='EXISTS (SELECT 1 FROM usuarios u JOIN privacy_deletion_keys k ON k.usuario_id=u.id WHERE u.numero=? AND k.key_hash=? AND EXISTS (SELECT 1 FROM modo_livre_sessions s WHERE s.usuario_id=u.id AND s.token_hash=? AND s.expires>?))';
  const result=await env.DB.batch([
- env.DB.prepare('DELETE FROM privacy_requests WHERE phone=? AND '+condition).bind(phone,phone,hash),
- env.DB.prepare('DELETE FROM usuarios WHERE numero=? AND '+condition).bind(phone,phone,hash)
+ env.DB.prepare('DELETE FROM privacy_requests WHERE phone=? AND '+condition).bind(phone,phone,hash,owner.digest,Math.floor(Date.now()/1000)),
+ env.DB.prepare('DELETE FROM usuarios WHERE numero=? AND '+condition).bind(phone,phone,hash,owner.digest,Math.floor(Date.now()/1000))
  ]);
  if(result[1]?.meta?.changes!==1)return json({ok:false,message:'Não foi possível confirmar o código privado. Confira os dados ou solicite ajuda.'},403);
  return json({ok:true,message:'Sua conta e os registros vinculados no banco ativo foram excluídos. Cópias de segurança seguem a política de retenção.'});

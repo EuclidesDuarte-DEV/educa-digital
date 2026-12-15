@@ -1331,6 +1331,8 @@
   }
 
   function clearRememberedUser() {
+    const token=getRememberedUser()?.levelToken;
+    if(/^[a-f0-9]{64}$/.test(token||''))void fetch('/api/privacidade/sair',{method:'POST',headers:{Authorization:'Bearer '+token},keepalive:true}).catch(()=>{});
     try {
       localStorage.removeItem('educaRememberedUser');
     } catch (_) {}
@@ -2075,7 +2077,7 @@
       if (/^[a-f0-9]{32}$/.test(data.deletion_code || '')) {
         try { localStorage.setItem('educaDeletionKey:'+String(data.phone || digits).replace(/\D/g,''),data.deletion_code); }
         catch (_) {}
-        window.alert('Guarde seu código privado de exclusão em local seguro:\n\n'+data.deletion_code+'\n\nEle permite excluir sua conta sem depender da equipe. Não compartilhe este código.');
+
       }
       isGuestPretest = false;
       await loadServerProgress(data.phone || digits);
@@ -3282,7 +3284,7 @@
       if (/^[a-f0-9]{32}$/.test(data.deletion_code || '')) {
         try { localStorage.setItem('educaDeletionKey:'+String(data.phone || digits).replace(/\D/g,''),data.deletion_code); }
         catch (_) {}
-        window.alert('Guarde seu código privado de exclusão em local seguro:\n\n'+data.deletion_code+'\n\nEle permite excluir sua conta sem depender da equipe. Não compartilhe este código.');
+
       }
       accountCard.hidden = true;
       await loadServerProgress(data.phone || digits);

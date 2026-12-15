@@ -34,9 +34,9 @@ test('pedido já encerrado não é tratado como nova exclusão',async()=>{
  assert.equal((await privacyAdminDelete(adminReq(verified,secret),env)).status,404);
 });
 
-const selfReq=body=>new Request('https://educa.example/api/privacidade/excluir',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)});
+const selfReq=(body,token='b'.repeat(64))=>new Request('https://educa.example/api/privacidade/excluir',{method:'POST',headers:{'content-type':'application/json',...(token?{authorization:'Bearer '+token}:{})},body:JSON.stringify(body)});
 const selfData={phone:'65999999999',deletion_code:'a'.repeat(32),confirm:true,confirm_again:true};
-function selfDB(changes=1){const batches=[];return {batches,DB:{prepare(sql){return {run:async()=>{},bind(...args){return {sql,args};}};},async batch(statements){batches.push(statements);return [{meta:{changes}},{meta:{changes}}];}}};}
+function selfDB(changes=1,owner={id:1,numero:selfData.phone}){const batches=[];return {batches,DB:{prepare(sql){return {run:async()=>{},bind(...args){return {sql,args,first:async()=>owner};}};},async batch(statements){batches.push(statements);return [{meta:{changes}},{meta:{changes}}];}}};}
 test('exclusão direta exige duas confirmações e código privado',async()=>{
  const env=selfDB();
  for(const body of [{...selfData,confirm:false},{...selfData,confirm_again:false},{...selfData,deletion_code:'123456'},{phone:selfData.phone,confirm:true,confirm_again:true}])assert.equal((await privacySelfDelete(selfReq(body),env)).status,400);
@@ -57,3 +57,5 @@ test('novo cadastro gera credencial aleatória e grava apenas o hash atomicament
  assert.match(key,/^[a-f0-9]{32}$/);const statements=env.batches[0];assert.equal(statements.length,3);
  assert.match(statements[0].sql,/INSERT INTO usuarios/);assert.match(statements[2].sql,/INSERT INTO privacy_deletion_keys/);assert.match(statements[2].args[0],/^[a-f0-9]{64}$/);assert.notEqual(statements[2].args[0],key);
 });
+
+test('exclusão exige sessão ativa da mesma conta',async()=>{for(const [env,token,expected] of [[selfDB(),'',401],[selfDB(1,null),'b'.repeat(64),401],[selfDB(1,{id:2,numero:'65900000000'}),'b'.repeat(64),403]]){assert.equal((await privacySelfDelete(selfReq(selfData,token),env)).status,expected);assert.equal(env.batches.length,0);}});

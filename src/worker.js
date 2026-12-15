@@ -9,7 +9,7 @@ import { installCharacterSecurityNote } from './lia-neural-security-v11245.js';
  * A interface estática é a mesma servida pelo app.py (pasta public).
  */
 import { MODULOS } from './catalogo.js';
-import { privacyRequest, privacyAdminDelete, privacySelfDelete, registerWithDeletionCredential } from './privacy-requests.js';
+import { privacyRequest, privacyAdminDelete, privacySelfDelete, privacySession, privacyLogout, registerWithDeletionCredential } from './privacy-requests.js';
 import { issueLevelSession, levelProgressApi } from './modo-livre-progress-v11263.js';
 import { responderModoLivre } from './free-chat.js';
 import { neuralApi, neuralReadiness } from './lia-neural.js';
@@ -604,6 +604,8 @@ async function rotearApi(request, env, url, ctx) {
     return responder({ ok: true, modulos: MODULOS });
   }
   if (metodo === 'POST' && rota === '/api/privacidade/solicitacoes') return privacyRequest(request,env);
+  if (metodo === 'GET' && rota === '/api/privacidade/sessao') return privacySession(request,env);
+  if (metodo === 'POST' && rota === '/api/privacidade/sair') return privacyLogout(request,env);
   if (metodo === 'POST' && rota === '/api/privacidade/excluir') return privacySelfDelete(request,env);
   if (metodo === 'POST' && rota === '/api/privacidade/admin/excluir') return privacyAdminDelete(request,env);
   if (metodo === 'POST' && rota === '/api/conta') {

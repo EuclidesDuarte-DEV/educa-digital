@@ -112,6 +112,24 @@ for(const engine of [chromium,webkit]){
     previous=b;
     console.log('HOME_RESPONSIVE_V11241_OK',JSON.stringify({engine:engine.name(),platform,width,height,size,font:b.title.font,phone:b.phone}));
    }
+   // Regressão: o clique real no Banco e no Pix não pode mudar a caixa externa.
+   // O teste mede também o vidro e espera o ResizeObserver da barra de etapas.
+   if(platform==='web'&&[390,768,1366,1920].includes(width)){
+    const measure=()=>page.evaluate(()=>{
+     const rect=id=>{const r=document.querySelector(id).getBoundingClientRect();return {width:r.width,height:r.height};};
+     return {phone:rect('#phoneHardware'),screen:rect('#phoneScreen')};
+    });
+    const before=await measure();
+    for(const [selector,view] of [['#homeView [data-open-app="bank"]','bank-home'],['#bankPixBtn','bank-pix'],['#bankSendPixBtn','bank-send']]){
+     await page.locator(selector).click();
+     await page.waitForFunction(v=>document.querySelector('#phoneScreen').dataset.currentView===v,view);
+     await page.waitForTimeout(350);
+     const after=await measure();
+     for(const part of ['phone','screen'])for(const dimension of ['width','height'])
+      assert.ok(Math.abs(after[part][dimension]-before[part][dimension])<=2,'Moldura mudou ao abrir '+view+' '+JSON.stringify({engine:engine.name(),width,height,before,after}));
+    }
+    console.log('PRETEST_PHONE_GEOMETRY_STABLE',JSON.stringify({engine:engine.name(),width,height,before}));
+   }
   }finally{await page.close();}
  }
  }finally{await browser.close();}
