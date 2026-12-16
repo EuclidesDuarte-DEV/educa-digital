@@ -60,13 +60,64 @@ function extractAdminToken(req) {
   return extractBearer(req);
 }
 
-export function createGatewayServer({ manager, gatewayToken, adminToken, logger = console } = {}) {
+function normalizePhoneDigits(raw) {
+  const digits = String(raw ?? '').replace(/\D/g, '');
+  if (digits.length === 10 || digits.length === 11) {
+    return `55${digits}`;
+  }
+  if ((digits.length === 12 || digits.length === 13) && digits.startsWith('55')) {
+    return digits;
+  }
+  return '';
+}
+
+function formatOtpMessage(code) {
+  return (
+    `Educa+ Digital: seu código de acesso é *${code}*. ` +
+    'Ele expira em 5 minutos. Por segurança, nunca compartilhe este código.'
+  );
+}
+
+export function createGatewayServer({
+  manager,
+  gatewayToken,
+  adminToken,
+  apiToken = process.env.WHATSAPP_API_TOKEN || '',
+  logger = console
+} = {}) {
   return http.createServer(async (req, res) => {
     const url = new URL(req.url || '/', 'http://127.0.0.1');
     const path = url.pathname;
     const method = (req.method || 'GET').toUpperCase();
 
     try {
+      if (method === 'POST' && path === '/send-otp') {
+        const expectedToken = String(apiToken || '').trim();
+        const providedToken = extractBearer(req);
+        if (!expectedToken || !timingSafeEqualText(providedToken, expectedToken)) {
+          return sendJson(res, 401, { ok: false, message: 'Não autorizado.' });
+        }
+
+        let body;
+        try {
+          body = await readJsonBody(req);
+        } catch {
+          return sendJson(res, 400, { ok: false, message: 'JSON inválido.' });
+        }
+
+        const phone = normalizePhoneDigits(body?.phone);
+        const code = String(body?.code ?? '').trim();
+        if (!phone || !/^\d{6}$/.test(code)) {
+          return sendJson(res, 400, {
+            ok: false,
+            message: 'Campos phone e code válidos são obrigatórios.'
+          });
+        }
+
+        await manager.sendText(phone, formatOtpMessage(code));
+        return sendJson(res, 200, { ok: true });
+      }
+
       if (method === 'GET' && path === '/admin/whatsapp-connect') {
         return sendHtml(res, 200, renderWhatsappConnectPage({ basePath: '/admin/whatsapp-connect' }));
       }
@@ -174,10 +225,11 @@ if (isMainModule()) {
   const host = process.env.WHATSAPP_GATEWAY_HOST || '127.0.0.1';
   const sessionDir = process.env.WHATSAPP_SESSION_DIR || resolve(ROOT_DIR, 'whatsapp-session');
   const gatewayToken = process.env.WHATSAPP_GATEWAY_TOKEN || '';
+  const apiToken = process.env.WHATSAPP_API_TOKEN || '';
   const adminToken = process.env.WHATSAPP_ADMIN_TOKEN || '';
 
   const manager = new BaileysManager({ sessionDir });
-  const server = createGatewayServer({ manager, gatewayToken, adminToken });
+  const server = createGatewayServer({ manager, gatewayToken, adminToken, apiToken });
 
   server.listen(port, host, () => {
     console.log(`[WhatsApp Gateway] Rodando em http://${host}:${port}`);

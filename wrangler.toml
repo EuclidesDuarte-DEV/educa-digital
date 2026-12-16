@@ -38,6 +38,9 @@ LIA_EXAMPLES_ENABLED = "true"
 # Um segredo antigo no painel Cloudflare não habilita a ElevenLabs sem esta flag.
 LIA_WEB_HQ_TTS_PROVIDER = "elevenlabs"
 LIA_WEB_HQ_TTS_ENABLED = "false"
+# Segredos para envio de OTP via túnel HTTPS (cadastrar via `wrangler secret put`):
+# WHATSAPP_TUNNEL_URL = "https://seu-tunel.trycloudflare.com"
+# WHATSAPP_API_TOKEN = "<token-secreto-compartilhado>"
 
 # Ambiente isolado para Pull Requests / Workers Previews.
 # Nao usar o banco D1 de producao nos previews.

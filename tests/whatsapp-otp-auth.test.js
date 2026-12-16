@@ -718,3 +718,150 @@ test('interface de login está conectada aos endpoints /auth/whatsapp/* com reen
   assert.match(trainingJs, /\/auth\/whatsapp\/verify-code/);
   assert.match(trainingJs, /Reenviar código em \$\{remaining\}s/);
 });
+
+test('requestWhatsappOtp envia POST /send-otp via túnel com Bearer token e trata erros sem vazar segredos', async () => {
+  const { db, d1 } = createMockD1();
+  const store = createD1OtpStore(d1);
+  const requests = [];
+
+  try {
+    const okRes = await requestWhatsappOtp({
+      phone: '(65) 99999-7777',
+      requestIp: '203.0.113.20',
+      env: {
+        WHATSAPP_TUNNEL_URL: 'https://otp-tunnel.example.com/',
+        WHATSAPP_API_TOKEN: 'super-secret-api-token',
+        OTP_HASH_PEPPER: 'pepper-tunnel'
+      },
+      store,
+      fetchImpl: async (url, init) => {
+        requests.push({ url, init });
+        return new Response(JSON.stringify({ ok: true }), { status: 200 });
+      },
+      nowSeconds: () => 1700020000
+    });
+
+    assert.equal(okRes.status, 200);
+    assert.equal(okRes.body.ok, true);
+    assert.equal(okRes.body.delivery, 'whatsapp_tunnel');
+    assert.equal(requests.length, 1);
+    assert.equal(requests[0].url, 'https://otp-tunnel.example.com/send-otp');
+    assert.equal(requests[0].init.method, 'POST');
+    assert.equal(requests[0].init.headers['Content-Type'], 'application/json');
+    assert.equal(requests[0].init.headers.Authorization, 'Bearer super-secret-api-token');
+    assert.ok(requests[0].init.signal instanceof AbortSignal);
+
+    const sentPayload = JSON.parse(requests[0].init.body);
+    assert.deepEqual(Object.keys(sentPayload).sort(), ['code', 'phone']);
+    assert.equal(sentPayload.phone, '5565999997777');
+    assert.match(sentPayload.code, /^\d{6}$/);
+    assert.ok(!requests[0].url.includes(sentPayload.code));
+    assert.ok(!requests[0].url.includes('super-secret-api-token'));
+
+    const httpErrRes = await requestWhatsappOtp({
+      phone: '(65) 99999-7778',
+      requestIp: '203.0.113.21',
+      env: {
+        WHATSAPP_TUNNEL_URL: 'https://otp-tunnel.example.com',
+        WHATSAPP_API_TOKEN: 'super-secret-api-token'
+      },
+      store,
+      fetchImpl: async () => new Response('unauthorized super-secret-api-token', { status: 401 }),
+      nowSeconds: () => 1700020010
+    });
+
+    assert.equal(httpErrRes.status, 503);
+    assert.equal(httpErrRes.body.ok, false);
+    assert.equal(httpErrRes.body.detail, undefined);
+    assert.doesNotMatch(JSON.stringify(httpErrRes.body), /super-secret-api-token|otp-tunnel/i);
+
+    const netErrRes = await requestWhatsappOtp({
+      phone: '(65) 99999-7779',
+      requestIp: '203.0.113.22',
+      env: {
+        WHATSAPP_TUNNEL_URL: 'https://otp-tunnel.example.com',
+        WHATSAPP_API_TOKEN: 'super-secret-api-token'
+      },
+      store,
+      fetchImpl: async () => {
+        throw new Error('connect ETIMEDOUT super-secret-api-token');
+      },
+      nowSeconds: () => 1700020020
+    });
+
+    assert.equal(netErrRes.status, 503);
+    assert.equal(netErrRes.body.ok, false);
+    assert.equal(netErrRes.body.detail, undefined);
+    assert.doesNotMatch(JSON.stringify(netErrRes.body), /ETIMEDOUT|super-secret-api-token/i);
+  } finally {
+    db.close();
+  }
+});
+
+test('servidor Baileys POST /send-otp valida Bearer token com timingSafeEqual, body e envia mensagem', async () => {
+  const sent = [];
+  const fakeManager = {
+    getStatus: () => ({ status: 'conectado', connected: true }),
+    async sendText(phone, message) {
+      sent.push({ phone, message });
+      return { jid: `${phone}@s.whatsapp.net` };
+    },
+    async disconnectAndReset() {
+      return { status: 'desconectado', connected: false };
+    }
+  };
+
+  const server = createGatewayServer({
+    manager: fakeManager,
+    apiToken: 'api-otp-secret-999'
+  });
+
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  try {
+    const { port } = server.address();
+    const baseUrl = `http://127.0.0.1:${port}`;
+
+    const missingAuth = await fetch(`${baseUrl}/send-otp`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ phone: '5565999990000', code: '123456' })
+    });
+    assert.equal(missingAuth.status, 401);
+
+    const wrongAuth = await fetch(`${baseUrl}/send-otp`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: 'Bearer token-errado'
+      },
+      body: JSON.stringify({ phone: '5565999990000', code: '123456' })
+    });
+    assert.equal(wrongAuth.status, 401);
+
+    const badBody = await fetch(`${baseUrl}/send-otp`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: 'Bearer api-otp-secret-999'
+      },
+      body: JSON.stringify({ phone: '123', code: 'abc' })
+    });
+    assert.equal(badBody.status, 400);
+
+    const okSend = await fetch(`${baseUrl}/send-otp`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: 'Bearer api-otp-secret-999'
+      },
+      body: JSON.stringify({ phone: '5565999990000', code: '654321' })
+    });
+    assert.equal(okSend.status, 200);
+    assert.deepEqual(await okSend.json(), { ok: true });
+    assert.equal(sent.length, 1);
+    assert.equal(sent[0].phone, '5565999990000');
+    assert.match(sent[0].message, /654321/);
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+  }
+});

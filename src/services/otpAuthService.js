@@ -4,6 +4,7 @@ const RATE_LIMIT_MAX_REQUESTS = 3;
 const MAX_VERIFY_ATTEMPTS = 5;
 const RESEND_COOLDOWN_SECONDS = 60;
 const JWT_TTL_SECONDS = 90 * 86400;
+const OTP_TUNNEL_TIMEOUT_MS = 8000;
 
 const initializedDbs = new WeakMap();
 
@@ -300,12 +301,54 @@ export function createMemoryUserStore() {
   };
 }
 
+export async function sendOtpViaTunnel({ phone, code, env = {}, fetchImpl = fetch }) {
+  const tunnelUrl = String(env?.WHATSAPP_TUNNEL_URL || '').trim().replace(/\/+$/, '');
+  const apiToken = String(env?.WHATSAPP_API_TOKEN || '').trim();
+
+  if (!tunnelUrl || !apiToken) {
+    return {
+      delivered: false,
+      delivery: 'whatsapp_tunnel'
+    };
+  }
+
+  try {
+    const response = await fetchImpl(`${tunnelUrl}/send-otp`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${apiToken}`
+      },
+      body: JSON.stringify({ phone, code }),
+      signal: AbortSignal.timeout(OTP_TUNNEL_TIMEOUT_MS)
+    });
+
+    if (!response.ok) {
+      return {
+        delivered: false,
+        delivery: 'whatsapp_tunnel'
+      };
+    }
+
+    return {
+      delivered: true,
+      delivery: 'whatsapp_tunnel'
+    };
+  } catch {
+    return {
+      delivered: false,
+      delivery: 'whatsapp_tunnel'
+    };
+  }
+}
+
 export async function requestWhatsappOtp({
   phone,
   requestIp,
   env = {},
   whatsappService,
   store,
+  fetchImpl = fetch,
   nowSeconds = () => Math.floor(Date.now() / 1000)
 }) {
   const normalizedPhone = normalizeBrazilianPhone(phone);
@@ -361,21 +404,29 @@ export async function requestWhatsappOtp({
     createdAt: now
   });
 
-  const deliveryResult = await whatsappService.sendOtpCode({
-    phone: normalizedPhone,
-    code,
-    expiresInMinutes: Math.round(OTP_TTL_SECONDS / 60)
-  });
+  const hasTunnelUrl = Boolean(String(env?.WHATSAPP_TUNNEL_URL || '').trim());
+  const deliveryResult = hasTunnelUrl
+    ? await sendOtpViaTunnel({ phone: normalizedPhone, code, env, fetchImpl })
+    : await whatsappService.sendOtpCode({
+        phone: normalizedPhone,
+        code,
+        expiresInMinutes: Math.round(OTP_TTL_SECONDS / 60)
+      });
 
   if (!deliveryResult.delivered) {
     await store.markUsed(otpId);
     return {
       status: 503,
-      body: {
-        ok: false,
-        message: 'Não foi possível enviar o código pelo WhatsApp agora. Verifique a conexão do número remetente.',
-        detail: deliveryResult.error
-      }
+      body: hasTunnelUrl
+        ? {
+            ok: false,
+            message: 'Não foi possível enviar o código pelo WhatsApp agora. Tente novamente em instantes.'
+          }
+        : {
+            ok: false,
+            message: 'Não foi possível enviar o código pelo WhatsApp agora. Verifique a conexão do número remetente.',
+            detail: deliveryResult.error
+          }
     };
   }
 
