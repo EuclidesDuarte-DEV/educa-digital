@@ -24,16 +24,13 @@ try {
      const name=viewport.width+'x'+viewport.height+'/'+size+'/'+(full?'fullscreen':'mockup');
      const page=await browser.newPage({viewport});
      try {
-       await page.addInitScript(()=>localStorage.setItem('educaRememberedUser',JSON.stringify({whatsappVerified:true,name:'Participante',phone:'65900000001',levelToken:'a'.repeat(64)})));
        await page.goto('http://127.0.0.1:8789/html/',{waitUntil:'domcontentloaded',timeout:30000});
        await page.waitForFunction(()=>!!(window.EducaFreeMode&&window.EducaWebReal&&window.EducaAccessibility),{timeout:15000});
        await page.addStyleTag({content:'*,*::before,*::after{animation-duration:0s!important;transition-duration:0s!important;}'});
+       // A entrada como convidado ativa o layout de treino sem alterar a conta.
+       await page.locator('#startGuestBtn').click();
+       await page.waitForFunction(()=>window.EducaFreeView.isGuestTraining() && window.EducaFreeView.isTraining());
        await page.evaluate(({size,full})=>{
-         // A ponte de treinamento inicia desligada na tela de abertura;
-         // o fluxo real a habilita antes de começar o Modo Livre.
-         // Aqui habilitamos apenas a condicao para auditar os recursos,
-         // sem simular uma chamada, Pix, permissao nem API de producao.
-         window.EducaFreeView.isTraining=()=>true;
          window.EducaFreeMode.start();
          if(!document.getElementById('phoneScreen').classList.contains('free-active'))
            throw new Error('Modo Livre nao foi ativado para o teste');

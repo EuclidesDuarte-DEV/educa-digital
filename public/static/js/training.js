@@ -1431,7 +1431,6 @@
     if (returnPhoneMessage) returnPhoneMessage.hidden = true;
     if (returnCodeMessage) returnCodeMessage.hidden = true;
     document.body.style.overflow = 'hidden';
-    window.setTimeout(() => returnPhone?.focus(), 120);
   }
 
   function closeReturnModal() {
@@ -1478,7 +1477,7 @@
     returnCodeStep.hidden = false;
     returnModal.querySelector('[role="dialog"]')?.setAttribute('aria-labelledby','otpCodeTitle');
     startOtpResendTimer(Math.max(1, Math.ceil((pendingOtp.until - Date.now()) / 1000)));
-    window.setTimeout(() => { if (!returnModal.hidden) returnCode?.focus(); }, 120);
+    returnCode?.focus();
     return true;
   }
 
@@ -1512,11 +1511,15 @@
     startModal.setAttribute('aria-hidden', 'false');
     document.body.style.overflow = 'hidden';
     if (quickStartMessage) quickStartMessage.hidden = true;
-    window.setTimeout(() => {
-      if (startModal.hidden) return;
-      if (startModalGuestBtn && !startModalGuestBtn.hidden) startModalGuestBtn.focus();
-      else quickPhone?.focus();
-    }, 120);
+    // Defina o foco ao abrir. Um timer pode deslocar o botão durante um toque
+    // ou desviar o foco de quem já começou a digitar no celular.
+    startModal.scrollTop = 0;
+    const dialog = startModal.querySelector('[role="dialog"]');
+    if (dialog) dialog.scrollTop = 0;
+    if (startModalTitle) {
+      startModalTitle.tabIndex = -1;
+      startModalTitle.focus({preventScroll:true});
+    }
   }
 
   function closeStartModal() {
@@ -2145,7 +2148,7 @@
     closeReturnModal();
     openStartModal({ entry: true });
     if (quickPhone) quickPhone.value = formatPhone(returningPhone);
-    window.setTimeout(() => quickPhone?.focus(), 80);
+    quickPhone?.focus();
   });
   resendCodeBtn?.addEventListener('click', async () => {
     if (!returningPhone || requestingReturnCode || confirmingReturnCode) return;
@@ -2175,7 +2178,7 @@
       rememberOtpRequest(returningPhone, data);
       showReturnMessage(returnCodeMessage, 'Novo código enviado no seu WhatsApp!', 'success');
       startOtpResendTimer(data.resend_cooldown_seconds || 60);
-      window.setTimeout(() => returnCode?.focus(), 100);
+      returnCode?.focus();
     } catch (_) {
       showReturnMessage(returnCodeMessage, 'Não foi possível conectar ao servidor para reenviar.');
       clearOtpResendTimer();
@@ -2201,9 +2204,9 @@
       if (otpTargetPhone) otpTargetPhone.textContent = formatPhone(returningPhone);
       returnPhoneStep.hidden = true;
       returnCodeStep.hidden = false;
-    returnModal.querySelector('[role="dialog"]')?.setAttribute('aria-labelledby','otpCodeTitle');
+      returnModal.querySelector('[role="dialog"]')?.setAttribute('aria-labelledby','otpCodeTitle');
       startOtpResendTimer(data.resend_cooldown_seconds || 60);
-      window.setTimeout(() => returnCode?.focus(), 100);
+      returnCode?.focus();
     } catch (_) {
       showReturnMessage(returnPhoneMessage, 'Não foi possível conectar ao servidor. Tente novamente.');
     } finally { requestingReturnCode = false; }

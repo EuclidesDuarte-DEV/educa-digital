@@ -64,6 +64,12 @@ for(const engine of engines){
    };
    try{
     await load();
+    // Uma pessoa pode começar a digitar imediatamente após abrir o diálogo.
+    await page.locator('#startNowBtn').click();
+    await page.locator('#quickPhone').fill('65');
+    await page.waitForTimeout(200);
+    assert.ok(await page.locator('#quickPhone').evaluate(e=>document.activeElement===e),'a entrada perdeu o foco ao digitar');
+    await close();
     for(const [name,actions] of paths){
      // Avançar apenas o trecho novo do pré-teste, preservando os dados da etapa.
      const prev=paths.findIndex(([v])=>v===name)-1;
