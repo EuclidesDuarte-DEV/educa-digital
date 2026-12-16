@@ -1,9 +1,7 @@
-/* V112.63: XP de treinamento vinculado à conta no D1. Migração aditiva,
-   independente de conteúdo de conversas. O login anterior continua demonstrativo;
-   este token apenas vincula a sessão ao usuário retornado pelo login do protótipo. */
+// V113.06: separar as sessões do WhatsApp dos antigos tokens de demonstração.
 const init=new WeakMap();
 const sql=(env,s,...args)=>env.DB.prepare(s).bind(...args);
-const hash=async token=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(token))),x=>x.toString(16).padStart(2,'0')).join('');
+const hash=async token=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode('educa:whatsapp:v1:'+token))),x=>x.toString(16).padStart(2,'0')).join('');
 const now=()=>Math.floor(Date.now()/1000);
 const response=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{'content-type':'application/json; charset=utf-8','cache-control':'no-store','x-content-type-options':'nosniff'}});
 async function setup(env){
@@ -30,6 +28,14 @@ export async function issueLevelSession(env,userId){
   await sql(env,'INSERT INTO modo_livre_sessions(token_hash,usuario_id,expires) VALUES(?,?,?)',await hash(token),userId,now()+90*86400).run();
   return token;
  }catch(_){return undefined;}
+}
+export async function verifiedAccount(request,env){
+ const token=request.headers.get('authorization')?.match(/^Bearer ([a-f0-9]{64})$/)?.[1];
+ if(!token || !env?.DB) return null;
+ await setup(env);
+ return sql(env,`SELECT u.id, u.numero, u.nome FROM usuarios u
+   JOIN modo_livre_sessions s ON s.usuario_id = u.id
+   WHERE s.token_hash = ? AND s.expires > ?`,await hash(token),now()).first();
 }
 export async function levelProgressApi(request,env){
  const token=request.headers.get('authorization')?.match(/^Bearer ([a-f0-9]{64})$/)?.[1];

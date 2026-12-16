@@ -24,12 +24,11 @@ test('V111.51: modal tem um telefone e um botão principal', () => {
 
 test('V111.51: fluxo reconhece automaticamente conta antiga e não repete o telefone', () => {
   assert.match(js, /async function openExistingAccountCode\(phone\)/);
-  assert.match(js, /if \(!response\.ok && data\.needs_login\)/);
   assert.match(js, /await openExistingAccountCode\(digits\)/);
   assert.match(js, /returnPhoneStep\.hidden = true;\s*returnCodeStep\.hidden = false/);
-  assert.match(js, /returningPhone = digits/);
-  assert.match(js, /'\/api\/login\/codigo'/);
-  assert.match(js, /'\/api\/login\/confirmar'/);
+  assert.match(js, /returningPhone = data\.phone \|\| normalized/);
+  assert.match(js, /'\/auth\/whatsapp\/request-code'/);
+  assert.match(js, /'\/auth\/whatsapp\/verify-code'/);
   assert.doesNotMatch(js, /#quickSkipBtn|#startAlreadyHaveAccount/);
   assert.match(js, /quickSaveBtn\.textContent = 'Continuar'/);
 });

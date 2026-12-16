@@ -12,7 +12,7 @@ function setup(){
     async run(){const result=db.prepare(sql).run(...args);return {success:true,meta:{changes:Number(result.changes)}}},
     async all(){return {results:db.prepare(sql).all(...args)}}
  }}}}};
- const env={DB:d1,ASSETS:{fetch:async(req)=>new Response('PUBLIC_ASSET:'+new URL(req.url).pathname)}};
+ const env={APP_ENV:'test',EDUCA_LEGACY_TESTS:'true',DB:d1,ASSETS:{fetch:async(req)=>new Response('PUBLIC_ASSET:'+new URL(req.url).pathname)}};
  const api=async(path,method='GET',data=null)=>{
   const r=new Request('https://educa-digital.example/'+path.replace(/^\//,''),{method,headers:data?{'content-type':'application/json'}:{},body:data?JSON.stringify(data):undefined});
   const response=await worker.fetch(r,env);

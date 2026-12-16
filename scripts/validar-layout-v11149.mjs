@@ -44,12 +44,15 @@ try {
         await guest.screenshot({path:'artifacts/layout-v11149/guest-'+width+'.png'});
     } finally {await guest.close();}
     const logged=await browser.newPage({viewport:{width,height},deviceScaleFactor:1});
-    await logged.addInitScript(()=>localStorage.setItem('educaRememberedUser',JSON.stringify({name:'Participante',phone:'65999990000'})));
+    await logged.addInitScript(()=>localStorage.setItem('educaRememberedUser',JSON.stringify({whatsappVerified:true,levelToken:'a'.repeat(64),name:'Participante',phone:'65999990000'})));
     try {
       await logged.goto('http://127.0.0.1:8789/html/',{waitUntil:'domcontentloaded',timeout:30000});
       await logged.waitForFunction(()=>Boolean(window.EducaFreeView&&window.EducaAccessibility),{timeout:20000});
       await logged.evaluate(()=>document.querySelector('#startNowBtn').click());
       await logged.waitForFunction(()=>document.body.classList.contains('prototype-focus')&&document.querySelector('#learningView')?.classList.contains('is-active'),{timeout:12000});
+      // A entrada verificada abre o simulador ampliado. Volte à barra compacta antes de medi-la.
+      await logged.locator('#prototypeBoot').waitFor({state:'hidden'});
+      if(await logged.locator('#exitFullscreen').isVisible()) await logged.locator('#exitFullscreen').click();
       await logged.waitForFunction(()=>document.querySelector('.educa-external-access')?.classList.contains('a11y-focus-toolbar'),{timeout:6000});
       const state=await logged.evaluate(()=>{
         const rect=el=>{if(!el||el.hidden||getComputedStyle(el).display==='none')return null;const r=el.getBoundingClientRect();return {left:r.left,right:r.right,top:r.top,bottom:r.bottom};};

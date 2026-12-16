@@ -17,12 +17,13 @@ for(const engine of [chromium,webkit].filter(engine=>!process.env.EDUCA_BROWSER|
    try{
     const phone='65900000001',token='a'.repeat(64);
     let confirmations=0;
-    await page.route('**/api/**',async route=>{
+    await page.route('**/{api,auth}/**',async route=>{
      const path=new URL(route.request().url()).pathname;
-     if(path==='/api/login/confirmar'){confirmations++;assert.equal(route.request().postDataJSON().code,'012345');await new Promise(resolve=>setTimeout(resolve,300));}
+     if(path==='/api/login/confirmar'||path==='/auth/whatsapp/verify-code'){confirmations++;assert.equal(route.request().postDataJSON().code,'012345');await new Promise(resolve=>setTimeout(resolve,300));}
      const data=path==='/api/conta'?{needs_login:true,message:'Conta existente'}:
        path==='/api/login/codigo'?{demo_code:'012345'}:
-       path==='/api/login/confirmar'?{name:'Participante',phone,level_token:token}:
+       path==='/auth/whatsapp/request-code'?{ok:true,phone:'55'+phone,resend_cooldown_seconds:60}:
+       (path==='/api/login/confirmar'||path==='/auth/whatsapp/verify-code')?{ok:true,name:'Participante',phone,level_token:token}:
        {ok:true,progress:[],activities:[],level:1};
      await route.fulfill({status:path==='/api/conta'?409:200,contentType:'application/json',body:JSON.stringify(data)});
     });
@@ -44,7 +45,7 @@ for(const engine of [chromium,webkit].filter(engine=>!process.env.EDUCA_BROWSER|
   for(const viewport of [{width:280,height:653},{width:320,height:640},{width:390,height:844},{width:844,height:390},{width:1366,height:768}]){
    const page=await browser.newPage({viewport,hasTouch:viewport.width<500});
    try{
-    await page.addInitScript(()=>localStorage.setItem('educaRememberedUser',JSON.stringify({name:'Participante',phone:'65900000001',levelToken:'a'.repeat(64)})));
+    await page.addInitScript(()=>localStorage.setItem('educaRememberedUser',JSON.stringify({whatsappVerified:true,name:'Participante',phone:'65900000001',levelToken:'a'.repeat(64)})));
     await page.goto('http://127.0.0.1:8789/html/',{waitUntil:'domcontentloaded'});
     await page.waitForFunction(()=>window.EducaFreeView?.canFreeMode?.()&&window.EducaFreeMode);
     const auto=await page.evaluate(()=>({touch:navigator.maxTouchPoints>0&&matchMedia('(pointer: coarse)').matches,expanded:document.documentElement.classList.contains('educa-fullscreen-active'),prototype:document.body.classList.contains('prototype-focus'),view:document.querySelector('#phoneScreen').dataset.currentView}));
@@ -182,7 +183,7 @@ for(const engine of [chromium,webkit].filter(engine=>!process.env.EDUCA_BROWSER|
   const userAgent=device.userAgent+(platform==='ios'?' EducaNativeIOS/1.1':' EducaNativeAndroid/1.1');
   const nativePage=await browser.newPage({viewport:device.viewport,isMobile:true,hasTouch:true,userAgent});
   try{
-   await nativePage.addInitScript(()=>localStorage.setItem('educaRememberedUser',JSON.stringify({name:'Participante',phone:'65900000001',levelToken:'a'.repeat(64)})));
+   await nativePage.addInitScript(()=>localStorage.setItem('educaRememberedUser',JSON.stringify({whatsappVerified:true,name:'Participante',phone:'65900000001',levelToken:'a'.repeat(64)})));
    await nativePage.goto('http://127.0.0.1:8789/html/?app=1&platform='+platform+'&experience=web',{waitUntil:'domcontentloaded'});
    await nativePage.waitForFunction(()=>window.EducaFreeView?.canFreeMode?.()&&window.EducaFreeMode);
    assert.equal(await nativePage.evaluate(()=>window.EducaReleaseChannel.platform),platform);

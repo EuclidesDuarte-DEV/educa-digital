@@ -7,7 +7,7 @@ const browser=await chromium.launch({headless:true,args:['--no-sandbox']});
 const viewports=[{width:320,height:700},{width:390,height:844},{width:768,height:1000}];
 await mkdir('artifacts/modo-livre-v11153',{recursive:true});
 try{
- for(const viewport of viewports){
+ await Promise.all(viewports.map(async viewport=>{
   const page=await browser.newPage({viewport});
   const requests=[];
   await page.route(/\/api\/modo-livre\/conversar(?:-web)?(?:\?.*)?$/,async route=>{
@@ -17,28 +17,25 @@ try{
   });
   try{
    await page.goto('http://127.0.0.1:8789/html/',{waitUntil:'domcontentloaded',timeout:30000});
-   await page.waitForFunction(()=>window.EducaFreeMode&&window.EducaVideoCall&&window.EducaFreeView,{timeout:20000});
-   // Aguarde o agendamento inicial do holofote (220 ms) antes de simular a entrada no Modo Livre.
-   await page.waitForTimeout(650);
-   await page.evaluate(()=>{
-     const previous=window.EducaFreeView;
-     // Entrar em Modo Livre como quem já concluiu a abertura inicial.
-     // Não deixar o holofote do pré-teste interceptar cliques da notificação.
-     document.body.classList.remove('landing-pretest-active','guide-focus-active');
-     const guide=document.querySelector('#guideOverlay');if(guide)guide.hidden=true;
-     // Isolar o treino dos dados da conta: simular apenas a navegação existente.
-     window.EducaFreeView={...previous,isTraining:()=>true,setView(name){
-       document.querySelectorAll('.android-view').forEach(view=>view.classList.toggle('is-active',view.dataset.view===name));
-       document.querySelector('#phoneScreen')?.setAttribute('data-current-view',name);
-     }};
-     window.EducaFreeMode.start();
-     window.EducaFreeMode.triggerEvent();
-     // A notificação pertence ao Modo Livre, não ao guia de entrada no Banco.
-     // O teste inicia esse fluxo diretamente e ignora o guia que a tela inicial agendou.
-     const currentGuide=document.querySelector('#guideOverlay');
-     if(currentGuide)currentGuide.hidden=true;
-     document.body.classList.remove('guide-focus-active','landing-pretest-active');
-   });
+   await page.waitForFunction(()=>window.EducaFreeMode&&window.EducaVideoCall&&window.EducaFreeView,null,{timeout:20000});
+   const view=async name=>page.waitForFunction(expected=>document.querySelector('#phoneScreen').dataset.currentView===expected,name,{timeout:12000});
+   const startStory=async (channel,step)=>{
+     await view('free-intro');
+     assert.equal(await page.locator('#freeIntroChannel').innerText(),channel);
+     const progress=await page.locator('#freeIntroProgress').innerText();
+     assert.ok(step ? progress.startsWith('Atividade '+step+' de 7') : progress==='Desafio extra',progress);
+     await page.locator('#freeIntroStart').click({timeout:15000});
+   };
+   const nextStory=async(channel,step)=>{
+     await view('free-summary');
+     await page.locator('#freeSummaryNext').click();
+     await startStory(channel,step);
+   };
+   await page.locator('#startGuestBtn').click();
+   await view('learning');
+   await page.locator('#freeModeEntry').click();
+   await startStory('WhatsApp',1);
+   await page.locator('#freeEventOpen').waitFor({state:'visible',timeout:15000});
    const initial=await page.evaluate(()=>({active:window.EducaFreeMode?.isActive?.(),view:document.querySelector('#phoneScreen')?.dataset.currentView,
      guideHidden:document.querySelector('#guideOverlay')?.hidden,
      noticeHidden:document.querySelector('#freeEventNotice')?.hidden,notification:document.querySelector('#freeEventTitle')?.textContent}));
@@ -68,14 +65,25 @@ try{
    assert.equal(await page.locator('#freeFamilyBlock').isVisible(),false);
    await page.locator('#chatView .chat-header-actions button[aria-label="Menu"]').click();
    await page.locator('#freeContactMoreMenu [data-fc="block"]').click();
-   await page.locator('#freeSummaryNext').click();
-   assert.equal(await page.locator('#phoneScreen').getAttribute('data-current-view'),'free-video');
-   await page.evaluate(()=>window.EducaFreeMode.hangupVideo());
-   await page.locator('#freeSummaryNext').click();
-   assert.equal(await page.locator('#phoneScreen').getAttribute('data-current-view'),'free-call');
+   await nextStory('Videochamada',2);
+   await view('free-video');
+   await page.locator('#freeVideoHangup').click();
+   for(const step of [3,4,5]){
+     await nextStory('WhatsApp',step);
+     await page.locator('#freeEventOpen').click();
+     await view('chat');
+     await page.evaluate(()=>window.EducaFreeMode.reportContact());
+   }
+   await nextStory('Ligação telefônica',6);
+   await view('free-call');
    await page.locator('#freeCallHangup').click();
-   await page.locator('#freeSummaryNext').click();
-   // SMS surge sem um novo botão de atividade.
+   await nextStory('Mensagens (SMS)',7);
+   await page.locator('#freeEventOpen').click();
+   await view('free-sms');
+   assert.match(await page.locator('#freeSmsSender').innerText(),/Prêmio inesperado/);
+   await page.locator('#freeSmsBlock').click();
+   // A entrega pendente inicia os desafios extras após a escolha do participante.
+   await nextStory('Mensagens (SMS)');
    await page.locator('#freeEventNotice').waitFor({state:'visible',timeout:5000});
    assert.match(await page.locator('#freeEventTitle').innerText(),/SMS/);
    await page.locator('#freeEventOpen').click();
@@ -101,12 +109,12 @@ try{
    await page.screenshot({path:'artifacts/modo-livre-v11153/sms-'+viewport.width+'.png'});
    await page.locator('#freeSmsBlock').click();
    assert.equal(await page.locator('#phoneScreen').getAttribute('data-current-view'),'free-summary');
-   await page.locator('#freeSummaryNext').click();
+   await nextStory('WhatsApp');
    await page.locator('#freeEventNotice').waitFor({state:'visible',timeout:5000});
    await page.locator('#freeEventOpen').click();
    assert.equal(await page.locator('#phoneScreen').getAttribute('data-current-view'),'chat');
    assert.match(await page.locator('#scenarioTitle').innerText(),/Prima/);
    console.log('V111.53 OK '+viewport.width+'px: WhatsApp -> vídeo -> voz -> SMS com IA -> novo WhatsApp');
   }finally{await page.close();}
- }
+ }));
 }finally{await browser.close();}

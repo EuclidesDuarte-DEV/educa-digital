@@ -36,7 +36,7 @@ try{
   const page=await ctx.newPage();
   try{
    // Conta exclusivamente fictícia para testes locais de interface. Nenhum cadastro real.
-    await page.addInitScript(() => localStorage.setItem('educaRememberedUser', JSON.stringify({name:'Participante',phone:'65900000001',levelToken:'a'.repeat(64)})));
+    await page.addInitScript(() => localStorage.setItem('educaRememberedUser', JSON.stringify({whatsappVerified:true,name:'Participante',phone:'65900000001',levelToken:'a'.repeat(64)})));
     await page.goto('http://127.0.0.1:8789/html/?app=1&platform='+c.platform+'&experience=web',
     {waitUntil:'domcontentloaded',timeout:30000});
    await page.waitForFunction(()=>window.EducaReleaseChannel&&window.EducaFreeMode&&

@@ -28,7 +28,7 @@ function bancoVazio() {
 test('Preview D1 inicializa tabelas e permite cadastro por telefone', async () => {
   const banco = bancoVazio();
   try {
-    const env = { DB: banco.DB, PREVIEW_DB_BOOTSTRAP: 'true' };
+    const env = { APP_ENV:'test', EDUCA_LEGACY_TESTS:'true', DB: banco.DB, PREVIEW_DB_BOOTSTRAP: 'true' };
     const url = 'https://preview.example/api/conta';
     const cadastrar = () => worker.fetch(new Request(url, {
       method: 'POST', headers: { 'content-type': 'application/json' },
@@ -53,7 +53,7 @@ test('Preview D1 inicializa tabelas e permite cadastro por telefone', async () =
 test('Banco oficial nunca executa bootstrap sem sinalizador de Preview', async () => {
   const banco = bancoVazio();
   try {
-    const env = { DB: banco.DB };
+    const env = { APP_ENV:'test', EDUCA_LEGACY_TESTS:'true', DB: banco.DB };
     const resposta = await worker.fetch(new Request('https://site.example/api/conta', {
       method: 'POST', headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ phone: '6500000000' })
