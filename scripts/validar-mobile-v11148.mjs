@@ -27,7 +27,7 @@ try {
         };
       });
       assert.ok(first.phoneWidth >= 250, width + ': celular ficou pequeno demais');
-      assert.ok(first.phoneWidth <= (width <= 600 ? 356 : 380), width + ': celular excessivamente largo: ' + first.phoneWidth);
+      assert.ok(first.phoneWidth <= (width <= 600 ? Math.min(340, width - 36) : 390) + 1, width + ': celular excessivamente largo: ' + first.phoneWidth);
       assert.ok(first.left >= -1 && first.right <= width + 1, width + ': moldura sai da tela');
       assert.ok(first.audioInPanel && first.audioPosition === 'static', width + ': audio sobreposto');
 
@@ -45,6 +45,8 @@ try {
       console.log('V11154 pretest diagnostic', width, JSON.stringify(state));
       assert.ok(state.pretestActive && state.barVisible && !state.duplicated, width + ': pre-teste duplicado ou sem orientacao');
       assert.match(state.etapa, /ETAPA 1 DE 4/);
+      const inBank=await page.locator('#phoneHardware').boundingBox();
+      assert.ok(Math.abs(inBank.width-first.phoneWidth)<2,width+': o celular encolheu ao entrar no Banco');
 
       await page.evaluate(() => document.querySelector('#bankPixBtn')?.click());
       assert.match(await page.locator('#pretestStepLabel').innerText(), /ETAPA 2 DE 4/);

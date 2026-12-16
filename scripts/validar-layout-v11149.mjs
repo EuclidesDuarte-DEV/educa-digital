@@ -50,6 +50,9 @@ try {
       await logged.waitForFunction(()=>Boolean(window.EducaFreeView&&window.EducaAccessibility),{timeout:20000});
       await logged.evaluate(()=>document.querySelector('#startNowBtn').click());
       await logged.waitForFunction(()=>document.body.classList.contains('prototype-focus')&&document.querySelector('#learningView')?.classList.contains('is-active'),{timeout:12000});
+      // A entrada verificada abre o simulador ampliado. Volte à barra compacta antes de medi-la.
+      await logged.locator('#prototypeBoot').waitFor({state:'hidden'});
+      if(await logged.locator('#exitFullscreen').isVisible()) await logged.locator('#exitFullscreen').click();
       await logged.waitForFunction(()=>document.querySelector('.educa-external-access')?.classList.contains('a11y-focus-toolbar'),{timeout:6000});
       const state=await logged.evaluate(()=>{
         const rect=el=>{if(!el||el.hidden||getComputedStyle(el).display==='none')return null;const r=el.getBoundingClientRect();return {left:r.left,right:r.right,top:r.top,bottom:r.bottom};};
