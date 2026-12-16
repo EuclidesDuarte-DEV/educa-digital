@@ -15,7 +15,7 @@ try {
    // Preparar uma sessão fictícia local, como nos demais testes do Modo Livre.
    await page.addInitScript(()=>{
      const phone='65900000001';
-     localStorage.setItem('educaRememberedUser',JSON.stringify({name:'Participante',phone,levelToken:'a'.repeat(64)}));
+     localStorage.setItem('educaRememberedUser',JSON.stringify({whatsappVerified:true,name:'Participante',phone,levelToken:'a'.repeat(64)}));
      localStorage.setItem('educaWebModoLivreNivelV11182:account:'+phone,JSON.stringify({xp:220,confirmed:220,pending:[]}));
    });
    await page.route('**/api/modo-livre/nivel',route=>route.fulfill({json:{ok:true,xp:220}}));

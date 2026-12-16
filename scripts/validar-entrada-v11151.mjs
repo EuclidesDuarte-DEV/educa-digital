@@ -17,7 +17,6 @@ try {
   for (const cfg of cases) {
     const page=await browser.newPage({viewport:cfg,deviceScaleFactor:1});
     const phone='65999990000';
-    let mode='existing';
     const calls=[];
     await page.route('**/auth/whatsapp/request-code',async route=>{
       const data=route.request().postDataJSON();

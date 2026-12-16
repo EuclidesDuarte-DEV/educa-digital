@@ -16,6 +16,7 @@ try{
    await route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({ok:true,mode:'ia',reply:'É apenas uma mensagem de treinamento. Verifique sempre pelo aplicativo oficial.'})});
   });
   try{
+   await page.addInitScript(()=>localStorage.setItem('educaRememberedUser',JSON.stringify({whatsappVerified:true,name:'Participante',phone:'65900000001',levelToken:'a'.repeat(64)})));
    await page.goto('http://127.0.0.1:8789/html/',{waitUntil:'domcontentloaded',timeout:30000});
    await page.waitForFunction(()=>window.EducaFreeMode&&window.EducaVideoCall&&window.EducaFreeView,{timeout:20000});
    // Aguarde o agendamento inicial do holofote (220 ms) antes de simular a entrada no Modo Livre.

@@ -12,7 +12,7 @@ try{
   const result=await page.evaluate(()=>{
    const box=id=>{const e=document.querySelector(id);const r=e.getBoundingClientRect();return {w:r.width,h:r.height,l:r.left,t:r.top,right:r.right,bottom:r.bottom,visible:getComputedStyle(e).display!=='none'};};
    return {mobile:document.documentElement.classList.contains('educa-mobile-app'),
-    hardware:box('#phoneHardware'),screen:box('#phoneScreen'),stage:box('#phoneStage'),
+    login:box('#pretestFullscreenLoginBtn'),hardware:box('#phoneHardware'),screen:box('#phoneScreen'),stage:box('#phoneStage'),
     header:box('.site-header'),hero:box('.hero-copy'),frameButton:box('#fullscreenBtn'),
     active:document.querySelector('#phoneScreen')?.dataset.currentView,
     loadedStyles:[...document.styleSheets].map(x=>x.href?.split('/').at(-1)).filter(Boolean),
@@ -25,9 +25,18 @@ try{
   assert.equal(result.hero.visible,false,'hero-copy não deve aparecer no app');
   assert.equal(result.frameButton.visible,false,'botão de ampliar não deve aparecer');
   assert.ok(result.hardware.w>=size.width-1 && result.hardware.w<=size.width+1,'moldura ocupa largura incorreta '+JSON.stringify(result));
-  assert.ok(result.hardware.h>=size.height-2 && result.hardware.h<=size.height+2,'moldura ocupa altura incorreta '+JSON.stringify(result));
-  assert.ok(Math.abs(result.screen.l)<1.5 && Math.abs(result.screen.t)<1.5,'app deslocado');
+  assert.ok(result.login.visible && result.login.h>=44 && result.login.bottom<=result.screen.t,'login não pode cobrir o app');
+  assert.ok(Math.abs(result.hardware.t-56)<1.5 && Math.abs(result.hardware.bottom-size.height)<2,'pré-teste deve reservar somente a faixa de entrada');
+  assert.ok(Math.abs(result.screen.l)<1.5 && Math.abs(result.screen.t-result.hardware.t)<1.5,'app deslocado');
   assert.equal(result.active,'home','app abre na tela do protótipo, não na vitrine');
+  await page.locator('#pretestFullscreenLoginBtn').click();
+  await page.locator('#startModalGuestBtn').click();
+  await page.waitForFunction(()=>window.EducaFreeView.isGuestTraining());
+  assert.equal(await page.locator('#pretestFullscreenLoginBtn').isVisible(),false);
+  for(const id of ['#phoneHardware','#phoneScreen']){
+    const box=await page.locator(id).boundingBox();
+    assert.ok(Math.abs(box.y)<1.5 && Math.abs(box.height-size.height)<2,'app deve usar toda a altura após a entrada');
+  }
   console.log('V11158 app instalado: '+size.width+'x'+size.height+' OK');
   await page.close();
  }

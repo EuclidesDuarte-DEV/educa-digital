@@ -51,10 +51,9 @@ try {
       await page.evaluate(() => document.querySelector('#bankSendPixBtn')?.click());
       assert.match(await page.locator('#pretestStepLabel').innerText(), /ETAPA 3 DE 4/);
       
-      await page.evaluate(() => {
-        window.EducaAccessibility.update({ text: 'extra', colors: true });
-        window.EducaFreeView.setView('learning');
-      });
+      await page.locator('#startGuestBtn').click();
+      await page.waitForFunction(()=>window.EducaFreeView.isGuestTraining() && document.querySelector('#learningView').classList.contains('is-active'));
+      await page.evaluate(() => window.EducaAccessibility.update({ text: 'extra', colors: true }));
       const adapted = await page.evaluate(() => {
         const cards = [...document.querySelectorAll('#learningView .learning-card')];
         const bad = cards.filter(card => card.scrollWidth > card.clientWidth + 3).length;

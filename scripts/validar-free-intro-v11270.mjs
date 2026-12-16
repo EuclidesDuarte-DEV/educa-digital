@@ -45,7 +45,7 @@ for(const engine of [chromium,webkit].filter(engine=>!process.env.EDUCA_BROWSER|
   for(const viewport of [{width:280,height:653},{width:320,height:640},{width:390,height:844},{width:844,height:390},{width:1366,height:768}]){
    const page=await browser.newPage({viewport,hasTouch:viewport.width<500});
    try{
-    await page.addInitScript(()=>localStorage.setItem('educaRememberedUser',JSON.stringify({name:'Participante',phone:'65900000001',levelToken:'a'.repeat(64)})));
+    await page.addInitScript(()=>localStorage.setItem('educaRememberedUser',JSON.stringify({whatsappVerified:true,name:'Participante',phone:'65900000001',levelToken:'a'.repeat(64)})));
     await page.goto('http://127.0.0.1:8789/html/',{waitUntil:'domcontentloaded'});
     await page.waitForFunction(()=>window.EducaFreeView?.canFreeMode?.()&&window.EducaFreeMode);
     const auto=await page.evaluate(()=>({touch:navigator.maxTouchPoints>0&&matchMedia('(pointer: coarse)').matches,expanded:document.documentElement.classList.contains('educa-fullscreen-active'),prototype:document.body.classList.contains('prototype-focus'),view:document.querySelector('#phoneScreen').dataset.currentView}));
@@ -183,7 +183,7 @@ for(const engine of [chromium,webkit].filter(engine=>!process.env.EDUCA_BROWSER|
   const userAgent=device.userAgent+(platform==='ios'?' EducaNativeIOS/1.1':' EducaNativeAndroid/1.1');
   const nativePage=await browser.newPage({viewport:device.viewport,isMobile:true,hasTouch:true,userAgent});
   try{
-   await nativePage.addInitScript(()=>localStorage.setItem('educaRememberedUser',JSON.stringify({name:'Participante',phone:'65900000001',levelToken:'a'.repeat(64)})));
+   await nativePage.addInitScript(()=>localStorage.setItem('educaRememberedUser',JSON.stringify({whatsappVerified:true,name:'Participante',phone:'65900000001',levelToken:'a'.repeat(64)})));
    await nativePage.goto('http://127.0.0.1:8789/html/?app=1&platform='+platform+'&experience=web',{waitUntil:'domcontentloaded'});
    await nativePage.waitForFunction(()=>window.EducaFreeView?.canFreeMode?.()&&window.EducaFreeMode);
    assert.equal(await nativePage.evaluate(()=>window.EducaReleaseChannel.platform),platform);

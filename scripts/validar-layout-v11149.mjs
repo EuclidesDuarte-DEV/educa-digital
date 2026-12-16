@@ -44,7 +44,7 @@ try {
         await guest.screenshot({path:'artifacts/layout-v11149/guest-'+width+'.png'});
     } finally {await guest.close();}
     const logged=await browser.newPage({viewport:{width,height},deviceScaleFactor:1});
-    await logged.addInitScript(()=>localStorage.setItem('educaRememberedUser',JSON.stringify({name:'Participante',phone:'65999990000'})));
+    await logged.addInitScript(()=>localStorage.setItem('educaRememberedUser',JSON.stringify({whatsappVerified:true,levelToken:'a'.repeat(64),name:'Participante',phone:'65999990000'})));
     try {
       await logged.goto('http://127.0.0.1:8789/html/',{waitUntil:'domcontentloaded',timeout:30000});
       await logged.waitForFunction(()=>Boolean(window.EducaFreeView&&window.EducaAccessibility),{timeout:20000});

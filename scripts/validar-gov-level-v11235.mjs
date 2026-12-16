@@ -7,7 +7,7 @@ for(const engine of [chromium,webkit]){
  const page=await browser.newPage({viewport:{width,height},hasTouch:width<800});
  try{
  // Sessão fictícia local: estes testes verificam funcionalidades após cadastro.
-   await page.addInitScript(()=>localStorage.setItem('educaRememberedUser',JSON.stringify({name:'Participante',phone:'65900000001',levelToken:'a'.repeat(64)})));
+   await page.addInitScript(()=>localStorage.setItem('educaRememberedUser',JSON.stringify({whatsappVerified:true,name:'Participante',phone:'65900000001',levelToken:'a'.repeat(64)})));
    await page.goto('http://127.0.0.1:8789/html/?'+(platform==='web'?'platform=web':'app=1&platform='+platform+'&experience=web'),{waitUntil:'domcontentloaded'});
  await page.waitForFunction(()=>window.EducaFreeView&&window.EducaReleaseChannel);
  await page.evaluate(()=>{document.body.classList.add('prototype-focus');window.EducaFreeView.isTraining=()=>true;window.EducaFreeView.setView('govbr-home');});

@@ -24,7 +24,7 @@ try{
   try{
    await page.addInitScript(()=>{
     // Conta fictícia, sem chamada ao servidor. O XP legado deve ser ignorado.
-    localStorage.setItem('educaRememberedUser',JSON.stringify({name:'Participante',phone:'6500000000'}));
+    localStorage.setItem('educaRememberedUser',JSON.stringify({whatsappVerified:true,levelToken:'a'.repeat(64),name:'Participante',phone:'6500000000'}));
     localStorage.setItem('educaWebModoLivreNivelV11182',JSON.stringify({xp:0}));
     localStorage.setItem('educaWebModoLivreNivelV11182:account:6500000000',JSON.stringify({xp:220,confirmed:220,pending:[]}));
    });
@@ -67,12 +67,12 @@ try{
    await page.locator('.ed-modo-close').click();
    assert.equal(await page.locator('.ed-modo-dialog').count(),0,name+': não fechou o painel');
    await page.evaluate(()=>{
-    localStorage.setItem('educaRememberedUser',JSON.stringify({name:'Participante',phone:'6500000001'}));
+    localStorage.setItem('educaRememberedUser',JSON.stringify({whatsappVerified:true,levelToken:'a'.repeat(64),name:'Participante',phone:'6500000001'}));
     window.dispatchEvent(new CustomEvent('educa:account-change'));
    });
    assert.equal(await badge.innerText(),'Nível 1',name+': XP de outra conta vazou');
    await page.evaluate(()=>{
-    localStorage.setItem('educaRememberedUser',JSON.stringify({name:'Participante',phone:'6500000000'}));
+    localStorage.setItem('educaRememberedUser',JSON.stringify({whatsappVerified:true,levelToken:'a'.repeat(64),name:'Participante',phone:'6500000000'}));
     window.dispatchEvent(new CustomEvent('educa:account-change'));
    });
    assert.equal(await badge.innerText(),'Nível 3',name+': não recuperou nível da conta original');

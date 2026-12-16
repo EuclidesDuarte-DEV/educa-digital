@@ -59,7 +59,7 @@ for(const engine of [chromium,webkit].filter(engine=>!process.env.EDUCA_BROWSER|
  const page=await browser.newPage({viewport,userAgent,hasTouch:true,isMobile:true});
  try{
   await page.addInitScript(()=>{
-   localStorage.setItem('educaRememberedUser',JSON.stringify({name:'Participante',phone:'65900000001',levelToken:'a'.repeat(64)}));
+   localStorage.setItem('educaRememberedUser',JSON.stringify({whatsappVerified:true,name:'Participante',phone:'65900000001',levelToken:'a'.repeat(64)}));
    // Controle determinístico das transições da API, inclusive no WebKit de CI.
    let current=null;
    const change=element=>{current=element;document.dispatchEvent(new Event('fullscreenchange'));};

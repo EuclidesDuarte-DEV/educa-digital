@@ -24,6 +24,7 @@ try {
      const name=viewport.width+'x'+viewport.height+'/'+size+'/'+(full?'fullscreen':'mockup');
      const page=await browser.newPage({viewport});
      try {
+       await page.addInitScript(()=>localStorage.setItem('educaRememberedUser',JSON.stringify({whatsappVerified:true,name:'Participante',phone:'65900000001',levelToken:'a'.repeat(64)})));
        await page.goto('http://127.0.0.1:8789/html/',{waitUntil:'domcontentloaded',timeout:30000});
        await page.waitForFunction(()=>!!(window.EducaFreeMode&&window.EducaWebReal&&window.EducaAccessibility),{timeout:15000});
        await page.addStyleTag({content:'*,*::before,*::after{animation-duration:0s!important;transition-duration:0s!important;}'});
