@@ -1,12 +1,13 @@
 """Educa+ Digital — aplicação local para apresentação com Flask e SQLite.
 
 Serve os mesmos arquivos HTML, CSS e JavaScript publicados na Cloudflare.
-O banco SQLite é independente do D1 remoto. API de DEMONSTRAÇÃO:
-usa números fictícios, e o código de login é mostrado no navegador.
+O banco SQLite é independente do D1 remoto. A entrada é confirmada pelo WhatsApp.
+Os exercícios permanecem fictícios.
 Não utilize como sistema de autenticação real ou produção.
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import re
@@ -85,7 +86,11 @@ def digits(value):
 
 
 def valid_phone(phone):
-    return len(phone) in (10, 11)
+    if len(phone) in (10, 11):
+        return int(phone[:2]) >= 11
+    if len(phone) in (12, 13) and phone.startswith("55"):
+        return int(phone[2:4]) >= 11
+    return False
 
 
 def read_body():
@@ -101,7 +106,23 @@ def one(sql, *params):
 
 
 def user_from_phone(phone):
+    candidates = [phone]
+    if len(phone) in (10, 11):
+        candidates.append(f"55{phone}")
+    elif len(phone) in (12, 13) and phone.startswith("55"):
+        candidates.append(phone[2:])
+    if len(candidates) == 2:
+        return one(
+            "SELECT id,nome,numero FROM usuarios WHERE numero IN (?,?) ORDER BY CASE WHEN numero=? THEN 0 ELSE 1 END LIMIT 1",
+            candidates[0],
+            candidates[1],
+            phone,
+        )
     return one("SELECT id,nome,numero FROM usuarios WHERE numero=?", phone)
+
+
+from services.whatsapp_otp_flask import create_whatsapp_otp_blueprint
+app.register_blueprint(create_whatsapp_otp_blueprint(BASE_DIR, db, read_body))
 
 
 @app.errorhandler(BadRequest)
@@ -170,6 +191,32 @@ def estrutura():
     return result({"ok": True, "modulos": MODULOS})
 
 
+@app.before_request
+def require_verified_session():
+    if request.path in ("/api/login/codigo", "/api/login/confirmar", "/api/conta"):
+        return fail(410, "Atualize a página para entrar com o código do WhatsApp.")
+    if request.path not in ("/api/progresso", "/api/perfil-acessibilidade"):
+        return None
+    token = request.headers.get("Authorization", "")
+    if not re.fullmatch(r"Bearer [a-f0-9]{64}", token):
+        return fail(401, "Confirme seu número pelo WhatsApp.")
+    try:
+        user = one("""SELECT u.id,u.numero FROM usuarios u JOIN modo_livre_sessions s
+                    ON s.usuario_id=u.id WHERE s.token_hash=? AND s.expires>?""",
+                   hashlib.sha256(token[7:].encode()).hexdigest(), int(time.time()))
+    except sqlite3.OperationalError:
+        user = None
+    if not user:
+        return fail(401, "Confirme seu número pelo WhatsApp.")
+    supplied = request.args.get("phone") if request.method == "GET" else read_body().get("phone")
+    if supplied:
+        found = user_from_phone(digits(supplied))
+        if not found or found["id"] != user["id"]:
+            return fail(403, "Conta diferente da sessão.")
+    g.verified_phone = user["numero"]
+    return None
+
+
 @app.post("/api/conta")
 def conta():
     data = read_body()
@@ -235,7 +282,7 @@ def confirm_login():
 @app.route("/api/progresso", methods=["GET", "POST"])
 def progresso():
     if request.method == "GET":
-        phone = digits(request.args.get("phone"))
+        phone = g.verified_phone
         if not valid_phone(phone):
             return fail(400, "Celular inválido.")
         user = user_from_phone(phone)
@@ -273,7 +320,7 @@ def progresso():
 @app.route("/api/perfil-acessibilidade", methods=["GET", "PATCH"])
 def acessibilidade():
     data = read_body() if request.method == "PATCH" else {}
-    phone = digits(data.get("phone") if data else request.args.get("phone"))
+    phone = g.verified_phone
     user = user_from_phone(phone)
     if not user:
         return fail(404, "Usuário não encontrado.")

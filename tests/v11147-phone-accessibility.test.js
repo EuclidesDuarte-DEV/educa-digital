@@ -14,8 +14,8 @@ test('V111.47: telefone é o único campo obrigatório no cadastro principal',()
  const start=html.split('<form id="quickStartForm"')[1].split('</form>')[0];
  assert.match(start,/id="quickPhone"/);
  assert.doesNotMatch(start,/id="quickName"|name="quickName"/);
- assert.match(training,/body: JSON\.stringify\(\{ phone, privacy_self_delete:true \}\)/);
- assert.match(training,/data\.needs_login/);
+ assert.match(training,/body: JSON\.stringify\(\{ phone: normalized \}\)/);
+ assert.match(training,/\/auth\/whatsapp\/request-code/);
 });
 test('V111.47: leitura automática no guia, com desligamento e sem afetar motor LIA',()=>{
  assert.match(a11y,/reading: true, configured: false/);
@@ -40,7 +40,7 @@ test('V111.47: zoom antigo removido, layout e contraste preservam cartões',()=>
 });
 test('V111.47: API aceita novo registro só com telefone e impede retorno direto com número existente', async()=>{
  const db=new DatabaseSync(':memory:');db.exec(content('banco/schema.sql'));
- const env={DB:{prepare(sql){return {bind(...args){return {first:async()=>db.prepare(sql).get(...args)||null,run:async()=>db.prepare(sql).run(...args),all:async()=>({results:db.prepare(sql).all(...args)})}}}}},ASSETS:{fetch:async()=>new Response('ok')}};
+ const env={APP_ENV:'test',EDUCA_LEGACY_TESTS:'true',DB:{prepare(sql){return {bind(...args){return {first:async()=>db.prepare(sql).get(...args)||null,run:async()=>db.prepare(sql).run(...args),all:async()=>({results:db.prepare(sql).all(...args)})}}}}},ASSETS:{fetch:async()=>new Response('ok')}};
  const call=async()=>{const r=await worker.fetch(new Request('https://example.org/api/conta',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({phone:'65999990000'})}),env);return {status:r.status,data:await r.json()}};
  const first=await call();assert.equal(first.status,201);assert.equal(first.data.existing,false);assert.equal(first.data.name,'Participante');
  const second=await call();assert.equal(second.status,409);assert.equal(second.data.needs_login,true);

@@ -40,6 +40,20 @@ ALTER TABLE progresso ADD COLUMN atividade_id INTEGER REFERENCES atividades(id);
 
 CREATE INDEX IF NOT EXISTS idx_progresso_atividade ON progresso(atividade_id);
 
+CREATE TABLE IF NOT EXISTS otp_codes (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    phone TEXT NOT NULL,
+    code_hash TEXT NOT NULL,
+    expires_at INTEGER NOT NULL,
+    attempts INTEGER NOT NULL DEFAULT 0,
+    used INTEGER NOT NULL DEFAULT 0 CHECK (used IN (0, 1)),
+    request_ip TEXT,
+    created_at INTEGER NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_otp_codes_phone_created ON otp_codes(phone, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_otp_codes_ip_created ON otp_codes(request_ip, created_at DESC);
+
 
 -- Conteúdo das trilhas preservado da V102.
 INSERT OR IGNORE INTO modulos(codigo, titulo) VALUES ('pix', 'PIX');

@@ -21,19 +21,19 @@ for(const engine of engines){
    const page=await browser.newPage({viewport:{width,height},...(mobile?{isMobile:true,hasTouch:true,deviceScaleFactor:2}:{})});
    const requests=[];
    let variant='existing';
-   await page.route('**/api/**',async route=>{
+   await page.route('**/{api,auth}/**',async route=>{
     const req=route.request(),path=new URL(req.url()).pathname;
     let data={ok:true},status=200;
-    if(path==='/api/conta'){
-     requests.push({path,body:req.postDataJSON()});
-     if(variant==='existing'){status=409;data={needs_login:true,message:'Conta existente'};}
-     else {status=201;data={ok:true,name:'Pessoa Teste',phone,level_token:'a'.repeat(64)};}
-    }
-    if(path==='/api/login/codigo'){requests.push({path,body:req.postDataJSON()});data={ok:true,demo_code:'012345'};}
-    if(path==='/api/login/confirmar'){
+    if(path==='/auth/whatsapp/request-code'){
      const body=req.postDataJSON();requests.push({path,body});
+     assert.equal(body.phone,'55'+phone);
+     data={ok:true,phone:'55'+phone,resend_cooldown_seconds:60};
+    }
+    if(path==='/auth/whatsapp/verify-code'){
+     const body=req.postDataJSON();requests.push({path,body});
+     assert.equal(body.privacy_self_delete,true);
      if(body.code!=='012345'){status=400;data={ok:false,message:'Código incorreto.'};}
-     else data={ok:true,name:'Pessoa Teste',phone,level_token:'a'.repeat(64)};
+     else data={ok:true,name:'Pessoa Teste',phone:variant==='new'?'55'+phone:phone,level_token:'a'.repeat(64),...(variant==='new'?{deletion_code:'d'.repeat(32)}:{})};
     }
     if(path==='/api/progresso'&&req.method()==='POST')requests.push({path,body:req.postDataJSON()});
     if(path==='/api/progresso'&&req.method()==='GET')data.atividades=[];
@@ -83,6 +83,8 @@ for(const engine of engines){
     await page.locator('#quickPhone').fill(phone);
     await click('#quickSaveBtn');
     await page.locator('#returnCode').waitFor({state:'visible'});
+    assert.equal(await page.locator('#resendCodeBtn').isDisabled(),true);
+    assert.equal(await page.locator('#demoCodeBox').count(),0);
     await click('#changePhoneBtn');
     assert.ok(await page.locator('#startModal').isVisible());
     assert.equal((await page.locator('#quickPhone').inputValue()).replace(/\D/g,''),phone);
@@ -92,6 +94,7 @@ for(const engine of engines){
     assert.equal(await view(),'bank-review');
     await open('#startNowBtn');
     await page.locator('#quickPhone').fill(phone);await click('#quickSaveBtn');
+    assert.equal(requests.filter(r=>r.path==='/auth/whatsapp/request-code').length,1,'reabrir a entrada durante a espera não pode reenviar o código');
     await page.locator('#returnCode').fill('111111');await click('#returnCodeForm button[type="submit"]');
     assert.match(await page.locator('#returnCodeMessage').innerText(),/incorreto/);
     await page.locator('#returnCode').fill('012345');await click('#returnCodeForm button[type="submit"]');
@@ -102,6 +105,11 @@ for(const engine of engines){
     await page.evaluate(()=>localStorage.clear());variant='new';
     await load();await go('bank-pix');await open('#startNowBtn');
     await page.locator('#quickPhone').fill(phone);await click('#quickSaveBtn');
+    await page.locator('#returnCode').waitFor({state:'visible'});
+    assert.equal(await page.evaluate(()=>localStorage.getItem('educaRememberedUser')),null);
+    page.once('dialog',dialog=>dialog.accept());
+    await page.locator('#returnCode').fill('012345');await click('#returnCodeForm button[type="submit"]');
+    assert.equal(await page.evaluate(p=>localStorage.getItem('educaDeletionKey:'+p),phone),'d'.repeat(32));
     await page.waitForFunction(()=>document.querySelector('#phoneScreen').dataset.currentView==='learning');
     assert.equal(requests.filter(r=>r.path==='/api/progresso').length,0);
     await page.evaluate(()=>localStorage.clear());

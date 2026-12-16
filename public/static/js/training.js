@@ -57,13 +57,21 @@
   const returnCode = $('#returnCode');
   const returnPhoneMessage = $('#returnPhoneMessage');
   const returnCodeMessage = $('#returnCodeMessage');
-  const demoCodeBox = $('#demoCodeBox');
-  const demoCodeValue = $('#demoCodeValue');
   const returnPhoneForm = $('#returnPhoneForm');
   const returnCodeForm = $('#returnCodeForm');
+  const otpTargetPhone = $('#otpTargetPhone');
+  const resendCodeBtn = $('#resendCodeBtn');
   let returningPhone = '';
   let confirmingReturnCode = false;
   let requestingReturnCode = false;
+  let otpResendTimer = null;
+  let otpFlow = 0;
+  // Permite retomar a digitação durante o intervalo de reenvio, sem guardar o código.
+  let pendingOtp = null;
+  function rememberOtpRequest(phone, data) {
+    const cooldown = Number(data.resend_cooldown_seconds) || 60;
+    pendingOtp = {phone, until: Date.now() + cooldown * 1000};
+  }
   const clock = $('#clock');
   const glanceDate = $('#glanceDate');
   const chatWallpaper = $('#chatWallpaper');
@@ -1217,7 +1225,7 @@
 
   function saveRememberedUser(name, phone, levelToken) {
     try {
-      localStorage.setItem('educaRememberedUser', JSON.stringify({ name, phone, levelToken: typeof levelToken==='string'?levelToken:undefined }));
+      localStorage.setItem('educaRememberedUser', JSON.stringify({ name, phone, whatsappVerified: true, levelToken: typeof levelToken==='string'?levelToken:undefined }));
     } catch (_) {}
     participantName = name || '';
     progressSaved = true;
@@ -1231,7 +1239,9 @@
     if (accessMode === 'guest') return null;
     try {
       const raw = localStorage.getItem('educaRememberedUser');
-      return raw ? JSON.parse(raw) : null;
+      const user = raw ? JSON.parse(raw) : null;
+      // Sessões antigas eram demonstrativas. Preserve os dados locais para após a confirmação.
+      return user?.whatsappVerified ? user : null;
     } catch (_) { return null; }
   }
 
@@ -1242,7 +1252,7 @@
     try {
       const response = await fetch('/api/progresso', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + user.levelToken },
         body: JSON.stringify({ phone: user.phone, activity_code: activityCode, event: eventName })
       });
       return response.ok && (await response.json()).ok === true;
@@ -1319,7 +1329,7 @@
     selectLessonsOwner(digits);
     void flushGuestProgress(digits);
     try {
-      const response = await fetch(`/api/progresso?phone=${encodeURIComponent(digits)}`);
+      const response = await fetch('/api/progresso', { headers: { Authorization: 'Bearer ' + getRememberedUser()?.levelToken } });
       if (!response.ok) return;
       const data = await response.json();
       if(lessonsOwner!==lessonsKey(digits))return;
@@ -1370,22 +1380,65 @@
     updateLearningAccessUI();
   }
 
+  function clearOtpResendTimer() {
+    if (otpResendTimer) {
+      window.clearInterval(otpResendTimer);
+      otpResendTimer = null;
+    }
+    if (resendCodeBtn) {
+      resendCodeBtn.disabled = false;
+      resendCodeBtn.textContent = 'Reenviar código';
+    }
+  }
+
+  function startOtpResendTimer(seconds = 60) {
+    clearOtpResendTimer();
+    if (!resendCodeBtn) return;
+    const deadline = Date.now() + (Number(seconds) || 60) * 1000;
+    const render = () => {
+      if (!resendCodeBtn) return;
+      const remaining = Math.ceil((deadline - Date.now()) / 1000);
+      if (remaining > 0) {
+        resendCodeBtn.disabled = true;
+        resendCodeBtn.textContent = `Reenviar código em ${remaining}s`;
+      } else {
+        clearOtpResendTimer();
+      }
+    };
+    render();
+    if (deadline > Date.now()) otpResendTimer = window.setInterval(render, 1000);
+  }
+
+  function normalizePhoneInput(raw) {
+    const digits = String(raw || '').replace(/\D/g, '');
+    if ((digits.length === 12 || digits.length === 13) && digits.startsWith('55')) {
+      return digits;
+    }
+    if (digits.length === 10 || digits.length === 11) {
+      return `55${digits}`;
+    }
+    return '';
+  }
+
   function openReturnModal() {
     if (!returnModal) return;
     returnModal.hidden = false;
+    returnModal.querySelector('[role="dialog"]')?.setAttribute('aria-labelledby','returnModalTitle');
     returnModal.setAttribute('aria-hidden', 'false');
     returnPhoneStep.hidden = false;
     returnCodeStep.hidden = true;
     if (returnCode) returnCode.value = '';
     if (returnPhoneMessage) returnPhoneMessage.hidden = true;
     if (returnCodeMessage) returnCodeMessage.hidden = true;
-    if (demoCodeBox) demoCodeBox.hidden = true;
     document.body.style.overflow = 'hidden';
     window.setTimeout(() => returnPhone?.focus(), 120);
   }
 
   function closeReturnModal() {
     if (!returnModal) return;
+    ++otpFlow;
+    clearOtpResendTimer();
+    if (returnCode) returnCode.value = '';
     returnModal.hidden = true;
     returnModal.setAttribute('aria-hidden', 'true');
     document.body.style.overflow = '';
@@ -1398,31 +1451,35 @@
     el.textContent = message;
   }
 
-  // Conta existente: após um único número, pular a segunda tela de telefone.
-  // Mantemos o código da demonstração para não confundir login com cadastro.
   async function openExistingAccountCode(phone) {
-    const digits = String(phone || '').replace(/\D/g, '');
-    if (digits.length < 10 || digits.length > 11) throw new Error('Digite um celular válido com DDD.');
+    const normalized = normalizePhoneInput(phone);
+    if (!normalized) throw new Error('Digite um celular válido com DDD.');
     const requestedMode = accessMode;
-    const response = await fetch('/api/login/codigo', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ phone: digits })
-    });
-    const data = await response.json();
-    if (accessMode !== requestedMode) return;
-    if (!response.ok) throw new Error(data.message || 'Não foi possível encontrar seu treino.');
-    returningPhone = digits;
-    if (returnPhone) returnPhone.value = formatPhone(digits);
+    const flow = ++otpFlow;
+    if (pendingOtp?.phone !== normalized || pendingOtp.until <= Date.now()) {
+      const response = await fetch('/auth/whatsapp/request-code', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ phone: normalized })
+      });
+      const data = await response.json().catch(() => ({}));
+      if (response.ok && data.ok === true) rememberOtpRequest(normalized, data);
+      if (accessMode !== requestedMode || flow !== otpFlow) return false;
+      if (!response.ok || data.ok !== true) throw new Error(data.message || 'Não foi possível enviar o código no WhatsApp.');
+      returningPhone = data.phone || normalized;
+    } else {
+      returningPhone = normalized;
+    }
+    if (returnPhone) returnPhone.value = formatPhone(returningPhone);
+    if (otpTargetPhone) otpTargetPhone.textContent = formatPhone(returningPhone);
     closeStartModal();
     openReturnModal();
     returnPhoneStep.hidden = true;
     returnCodeStep.hidden = false;
-    if (data.demo_code && demoCodeValue && demoCodeBox) {
-      demoCodeValue.textContent = data.demo_code;
-      demoCodeBox.hidden = false;
-    }
-    window.setTimeout(() => returnCode?.focus(), 120);
+    returnModal.querySelector('[role="dialog"]')?.setAttribute('aria-labelledby','otpCodeTitle');
+    startOtpResendTimer(Math.max(1, Math.ceil((pendingOtp.until - Date.now()) / 1000)));
+    window.setTimeout(() => { if (!returnModal.hidden) returnCode?.focus(); }, 120);
+    return true;
   }
 
   async function reauthenticateLevel() {
@@ -1464,6 +1521,7 @@
 
   function closeStartModal() {
     if (!startModal) return;
+    ++otpFlow;
     startModal.hidden = true;
     startModal.setAttribute('aria-hidden', 'true');
     document.body.style.overflow = '';
@@ -1477,7 +1535,11 @@
   }
 
   function formatPhone(value) {
-    const digits = String(value || '').replace(/\D/g, '').slice(0, 11);
+    let digits = String(value || '').replace(/\D/g, '');
+    if ((digits.length === 12 || digits.length === 13) && digits.startsWith('55')) {
+      digits = digits.slice(2);
+    }
+    digits = digits.slice(0, 11);
     if (digits.length <= 2) return digits ? `(${digits}` : '';
     if (digits.length <= 7) return `(${digits.slice(0,2)}) ${digits.slice(2)}`;
     if (digits.length <= 10) return `(${digits.slice(0,2)}) ${digits.slice(2,6)}-${digits.slice(6)}`;
@@ -2059,43 +2121,17 @@
   });
   quickStartForm?.addEventListener('submit', async (event) => {
     event.preventDefault();
+    if (quickSaveBtn?.disabled || requestingReturnCode || confirmingReturnCode) return;
     const phone = formatPhone(quickPhone?.value || '');
-    const digits = phone.replace(/\D/g, '');
-    if (digits.length < 10 || digits.length > 11) return showQuickStartMessage('Digite um celular válido com DDD.', 'error');
+    const digits = normalizePhoneInput(phone);
+    if (!digits) return showQuickStartMessage('Digite um celular válido com DDD.', 'error');
     if (quickPhone) quickPhone.value = phone;
-    // V111.49: finalizar cadastro não solicita fullscreen automaticamente.
-    if (quickSaveBtn) { quickSaveBtn.disabled = true; quickSaveBtn.textContent = 'Continuando...'; }
+    if (quickSaveBtn) { quickSaveBtn.disabled = true; quickSaveBtn.textContent = 'Enviando código...'; }
+    if (quickStartMessage) quickStartMessage.hidden = true;
     try {
-      const response = await fetch('/api/conta', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ phone, privacy_self_delete:true })
-      });
-      const data = await response.json();
-      if (!response.ok && data.needs_login) {
-        // Telefone já cadastrado: avançar direto para o código demonstrativo.
-        // Nunca exigir que a pessoa digite o número duas vezes.
-        await openExistingAccountCode(digits);
-        return;
-      }
-      if (!response.ok) {
-        return showQuickStartMessage(data.message || 'Não foi possível salvar agora.', 'error');
-      }
-      saveRememberedUser(data.name || 'Participante', data.phone || digits, data.level_token);
-      if (/^[a-f0-9]{32}$/.test(data.deletion_code || '')) {
-        try { localStorage.setItem('educaDeletionKey:'+String(data.phone || digits).replace(/\D/g,''),data.deletion_code); }
-        catch (_) {}
-        window.alert('Guarde seu código privado de exclusão em local seguro:\n\n'+data.deletion_code+'\n\nEle permite excluir sua conta sem depender da equipe. Não compartilhe este código.');
-      }
-      isGuestPretest = false;
-      await loadServerProgress(data.phone || digits);
-      showQuickStartMessage(data.message || 'Seu progresso foi salvo.', 'success');
-      window.setTimeout(() => {
-        closeStartModal();
-        startTraining({ focus: true, boot: true });
-      }, 500);
+      await openExistingAccountCode(digits);
     } catch (error) {
-      showQuickStartMessage(error?.message || 'Não foi possível continuar. Tente novamente.', 'error');
+      showQuickStartMessage(error?.message || 'Não foi possível enviar o código no WhatsApp.', 'error');
     } finally {
       if (quickSaveBtn) {
         quickSaveBtn.disabled = false;
@@ -2111,23 +2147,62 @@
     if (quickPhone) quickPhone.value = formatPhone(returningPhone);
     window.setTimeout(() => quickPhone?.focus(), 80);
   });
+  resendCodeBtn?.addEventListener('click', async () => {
+    if (!returningPhone || requestingReturnCode || confirmingReturnCode) return;
+    requestingReturnCode = true;
+    const flow = otpFlow;
+    resendCodeBtn.disabled = true;
+    resendCodeBtn.textContent = 'Reenviando...';
+    if (returnCodeMessage) returnCodeMessage.hidden = true;
+    try {
+      const response = await fetch('/auth/whatsapp/request-code', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ phone: returningPhone })
+      });
+      const data = await response.json().catch(() => ({}));
+      if (flow !== otpFlow) return;
+      if (!response.ok || !data.ok) {
+        showReturnMessage(returnCodeMessage, data.message || 'Não foi possível reenviar o código.');
+        if (response.status === 429 && data.retry_after_seconds) {
+          startOtpResendTimer(data.retry_after_seconds);
+        } else {
+          clearOtpResendTimer();
+        }
+        return;
+      }
+      if (returnCode) returnCode.value = '';
+      rememberOtpRequest(returningPhone, data);
+      showReturnMessage(returnCodeMessage, 'Novo código enviado no seu WhatsApp!', 'success');
+      startOtpResendTimer(data.resend_cooldown_seconds || 60);
+      window.setTimeout(() => returnCode?.focus(), 100);
+    } catch (_) {
+      showReturnMessage(returnCodeMessage, 'Não foi possível conectar ao servidor para reenviar.');
+      clearOtpResendTimer();
+    } finally {
+      requestingReturnCode = false;
+    }
+  });
   returnPhone?.addEventListener('input', () => { returnPhone.value = formatPhone(returnPhone.value); });
   returnCode?.addEventListener('input', () => { returnCode.value = returnCode.value.replace(/\D/g, '').slice(0, 6); });
   returnPhoneForm?.addEventListener('submit', async (event) => {
     event.preventDefault();
     const phone = formatPhone(returnPhone?.value || '');
-    const digits = phone.replace(/\D/g, '');
-    if (digits.length < 10) return showReturnMessage(returnPhoneMessage, 'Digite seu celular com DDD.');
+    const digits = normalizePhoneInput(phone);
+    if (!digits) return showReturnMessage(returnPhoneMessage, 'Digite seu celular com DDD.');
     if (requestingReturnCode || confirmingReturnCode) return;
     requestingReturnCode = true;
     returningPhone = digits;
     try {
-      const response = await fetch('/api/login/codigo', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({phone:digits}) });
-      const data = await response.json();
-      if (!response.ok) return showReturnMessage(returnPhoneMessage, data.message || 'Não encontramos seu progresso.');
+      const response = await fetch('/auth/whatsapp/request-code', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({phone:digits}) });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) return showReturnMessage(returnPhoneMessage, data.message || 'Não foi possível enviar o código no WhatsApp.');
+      returningPhone = data.phone || digits;
+      if (otpTargetPhone) otpTargetPhone.textContent = formatPhone(returningPhone);
       returnPhoneStep.hidden = true;
       returnCodeStep.hidden = false;
-      if (data.demo_code) { demoCodeValue.textContent = data.demo_code; demoCodeBox.hidden = false; }
+    returnModal.querySelector('[role="dialog"]')?.setAttribute('aria-labelledby','otpCodeTitle');
+      startOtpResendTimer(data.resend_cooldown_seconds || 60);
       window.setTimeout(() => returnCode?.focus(), 100);
     } catch (_) {
       showReturnMessage(returnPhoneMessage, 'Não foi possível conectar ao servidor. Tente novamente.');
@@ -2138,23 +2213,35 @@
     if (confirmingReturnCode || requestingReturnCode) return;
     const code = (returnCode?.value || '').replace(/\D/g, '');
     if (code.length !== 6) return showReturnMessage(returnCodeMessage, 'Digite os 6 números do código.');
+    const flow = otpFlow;
     confirmingReturnCode = true;
     const submit = returnCodeForm.querySelector('button[type="submit"]');
-    if (submit) { submit.disabled = true; submit.textContent = 'Entrando...'; }
+    if (submit) { submit.disabled = true; submit.textContent = 'Validando...'; }
     if (returnCodeMessage) returnCodeMessage.hidden = true;
     try {
-      const response = await fetch('/api/login/confirmar', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({phone:returningPhone, code}) });
-      const data = await response.json();
-      if (!response.ok) return showReturnMessage(returnCodeMessage, data.message || 'Código incorreto.');
-      saveRememberedUser(data.name, data.phone, data.level_token);
-      await loadServerProgress(data.phone);
+      const response = await fetch('/auth/whatsapp/verify-code', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({phone:returningPhone, code, privacy_self_delete:true}) });
+      const data = await response.json().catch(() => ({}));
+      if (flow !== otpFlow) return;
+      if (!response.ok || !data.ok || !data.phone || !data.level_token) {
+        if (data.expired || data.max_attempts_reached) { pendingOtp = null; clearOtpResendTimer(); }
+        return showReturnMessage(returnCodeMessage, data.message || 'Código incorreto.');
+      }
+      isGuestPretest = false;
+      pendingOtp = null;
+      const localPhone = normalizePhoneInput(data.phone).slice(2);
+      saveRememberedUser(data.name || 'Participante', localPhone, data.level_token);
+      if (/^[a-f0-9]{32}$/.test(data.deletion_code || '')) {
+        try { localStorage.setItem('educaDeletionKey:'+localPhone,data.deletion_code); } catch (_) {}
+        window.alert('Guarde seu código privado de exclusão em local seguro:\n\n'+data.deletion_code+'\n\nEle permite excluir sua conta. Não compartilhe este código.');
+      }
       closeReturnModal();
+      void loadServerProgress(localPhone);
       startTraining({ focus: true, boot: true });
     } catch (_) {
       showReturnMessage(returnCodeMessage, 'Não foi possível conectar ao servidor para entrar.');
     } finally {
       confirmingReturnCode = false;
-      if (submit) { submit.disabled = false; submit.textContent = 'Continuar meu treino'; }
+      if (submit) { submit.disabled = false; submit.textContent = 'Confirmar código'; }
     }
   });
   $('#learnMoreBtn')?.addEventListener('click', () => openInfoModal());
@@ -3274,31 +3361,19 @@
   accountForm?.addEventListener('submit', async (event) => {
     event.preventDefault();
     const phone = ($('#accountPhone')?.value || '').trim();
-    const digits = phone.replace(/\D/g, '');
+    const digits = normalizePhoneInput(phone);
     const submit = $('.create-account-btn', accountForm);
     const show = (message, cls) => { accountMessage.hidden = false; accountMessage.className = `account-message ${cls}`; accountMessage.textContent = message; };
-    if (digits.length < 10 || digits.length > 11) return show('Digite seu celular com DDD.', 'error');
-    submit.disabled = true; submit.textContent = 'Verificando...';
+    if (!digits) return show('Digite seu celular com DDD.', 'error');
+    submit.disabled = true; submit.textContent = 'Enviando código...';
     try {
-      const response = await fetch('/api/conta', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({phone:digits,privacy_self_delete:true}) });
-      const data = await response.json();
-      if (!response.ok && data.needs_login) {
-        await openExistingAccountCode(digits);
-        accountCard.hidden = true;
-        return;
-      }
-      if (!response.ok) return show(data.message || 'Não foi possível criar sua conta.', 'error');
-      saveRememberedUser(data.name || 'Participante', data.phone || digits, data.level_token);
-      if (/^[a-f0-9]{32}$/.test(data.deletion_code || '')) {
-        try { localStorage.setItem('educaDeletionKey:'+String(data.phone || digits).replace(/\D/g,''),data.deletion_code); }
-        catch (_) {}
-        window.alert('Guarde seu código privado de exclusão em local seguro:\n\n'+data.deletion_code+'\n\nEle permite excluir sua conta sem depender da equipe. Não compartilhe este código.');
-      }
-      accountCard.hidden = true;
-      await loadServerProgress(data.phone || digits);
-      startTraining({ focus: true, boot: true });
-    } catch (_) { show('Não foi possível salvar agora. Verifique sua conexão.', 'error'); }
-    finally { submit.disabled = false; submit.textContent = 'Quero continuar aprendendo'; }
+      if (await openExistingAccountCode(digits)) accountCard.hidden = true;
+    } catch (error) {
+      show(error?.message || 'Não foi possível enviar o código no WhatsApp.', 'error');
+    } finally {
+      submit.disabled = false;
+      submit.textContent = 'Receber código no WhatsApp';
+    }
   });
 
   skipAccount?.addEventListener('click', () => {
