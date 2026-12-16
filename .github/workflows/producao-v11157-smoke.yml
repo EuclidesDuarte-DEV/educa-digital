@@ -20,14 +20,18 @@ jobs:
           node --input-type=module <<'NODE'
           const root='https://educa-digital.educamaisdigital.workers.dev';
           const local=(await import('node:fs/promises')).readFile;
-          const expected=(await local('public/html/index.html','utf8')).match(/cards=(\d+)&home=(\d+)(?:&guard=\d+)?/)?.[0];
+          const source=await local('public/html/index.html','utf8');
+          const home=source.match(/href="\/static\/css\/(home-responsive-v11238\.css\?[^"]+)"/)?.[1];
+          const training=source.match(/src="(\/static\/js\/training\.js\?[^"]+)"/)?.[1];
+          if(!home || !training)throw Error('Referências da página inicial ausentes no commit');
+          const expected=source.match(/cards=(\d+)&home=(\d+)(?:&guard=\d+)?/)?.[0];
           if(!expected)throw Error('Revisão de interface ausente no commit');
           let ready=false;
           for(let n=1;n<=30;n++){
             try{
               const res=await fetch(root+'/?audit=11157-'+n,{signal:AbortSignal.timeout(15000),headers:{'Cache-Control':'no-cache'}});
               const html=await res.text();
-              const required=['home-fullscreen-parity-v11253.css?v=11253','lia-zoom-v11230.css?v=11233&touch=11256','security-path-polish-v11252.css?v=11252&header=11258&all=11259','home-responsive-v11238.css?v=11244&expand=11260'];
+              const required=['home-fullscreen-parity-v11253.css?v=11253','lia-zoom-v11230.css?v=11233&touch=11256','security-path-polish-v11252.css?v=11252&header=11258&all=11259',home];
               const assets=await Promise.all(required.map(path=>fetch(root+'/static/css/'+path,{signal:AbortSignal.timeout(10000),headers:{'Cache-Control':'no-cache'}})));
               const channel=await fetch(root+'/static/channels/web/overrides.css?v=11190&fix=11208&touch=11255',{signal:AbortSignal.timeout(10000),headers:{'Cache-Control':'no-cache'}});
               const cssReady=assets.every(r=>r.ok&&/text\/css/i.test(r.headers.get('content-type')||''))&&channel.ok&&(await channel.text()).includes('V112.55: a largura acompanha a moldura');
@@ -40,14 +44,21 @@ jobs:
               const accountReady=contacts.ok&&(await contacts.text()).includes('currentContact')&&levels.ok&&(await levels.text()).includes("version:'11263'");
               const levelAuth=await fetch(root+'/api/modo-livre/nivel',{signal:AbortSignal.timeout(10000)});
               const levelReady=levelAuth.status===401;
-              if(res.ok&&html.includes(expected)&&html.includes('guard=11251&arrivals=11257')&&html.includes('lia-kokoro-browser.js?v=11157&mirror=2')&&required.every(path=>html.includes(path))&&cssReady&&arrivalsReady&&neuralReady&&html.includes('callvoice=11261')&&html.includes('accessibility.js?v=11148&neural=11261&guide=11262')&&html.includes('guide=11241&voice=11262&account=11263')&&html.includes('web-contact-profile-v11214.js?v=11214&contacts=11263')&&accountReady&&levelReady){
-                ready=true;console.log('Revisão oficial confirmada: '+expected);break;
+              const loginReady=html.includes('src="'+training+'"')&&html.includes('id="phoneOnlyNotice"');
+              if(res.ok&&loginReady&&html.includes(expected)&&html.includes('guard=11251&arrivals=11257')&&html.includes('lia-kokoro-browser.js?v=11157&mirror=2')&&required.every(path=>html.includes(path))&&cssReady&&arrivalsReady&&neuralReady&&html.includes('callvoice=11261')&&html.includes('accessibility.js?v=11148&neural=11261&guide=11262')&&html.includes('guide=11241&voice=11262&account=11263')&&html.includes('web-contact-profile-v11214.js?v=11214&contacts=11263')&&accountReady&&levelReady){
+                ready=true;console.log('Revisão oficial confirmada: '+expected+' '+home+' '+training);break;
               }
               console.log('Site oficial ainda sem a revisão esperada: '+res.status+' (checagem '+n+')');
             }catch(e){console.log('Tentativa '+n+': '+String(e.message).slice(0,100));}
             await new Promise(resolve=>setTimeout(resolve,10000));
           }
           if(!ready)throw new Error('A Cloudflare ainda não publicou a revisão esperada no endereço oficial.');
+          const panel=await fetch(root+'/admin/whatsapp-connect',{signal:AbortSignal.timeout(15000),redirect:'error'});
+          const page=await panel.text();
+          if(!panel.ok||!page.includes('id="authForm"')||!page.includes('id="unlockBtn"'))throw Error('Página de entrada do painel WhatsApp indisponível.');
+          if(page.includes('precisa configurar a senha do painel'))console.log('::warning::Defina WHATSAPP_ADMIN_TOKEN no Worker do Educa+.');
+          if(page.includes('envio de códigos ainda precisa'))console.log('::warning::Confira a configuração do serviço WhatsApp do Educa+.');
+          console.log('Página do painel publicada. Pareamento e envio real não testados.');
           const health=await fetch(root+'/api/saude',{signal:AbortSignal.timeout(15000)});
           if(!health.ok||(await health.json()).ok!==true)throw new Error('Saúde da API oficial falhou.');
           const model=await fetch(root+'/api/lia-model/config.json',{signal:AbortSignal.timeout(25000)});

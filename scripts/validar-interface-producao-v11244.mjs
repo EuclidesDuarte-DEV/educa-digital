@@ -32,8 +32,17 @@ for(const engine of [chromium,webkit]){
     }
     assert.ok(b.pointer.bottom<=b.spot.top-8,'balão sobre Banco');
     await page.screenshot({path:`artifacts/interface-producao/${engine.name()}-${name}-home.png`,animations:'disabled'});
-    // Verificação visual da central sem criar conta nem alterar dados do servidor.
-    await page.evaluate(()=>{document.body.classList.add('prototype-focus');window.EducaFreeView.openLearningHub();});
+    // Percorrer o pré-teste como visitante. Não preencher o número nem solicitar um código.
+    await page.locator('#homeView [data-open-app="bank"]').click();
+    await page.locator('#bankPixBtn').click();
+    await page.locator('#bankSendPixBtn').waitFor({state:'visible'});
+    await page.locator('#startNowBtn').click();
+    await page.locator('#quickPhone').waitFor({state:'visible'});
+    assert.match(await page.locator('#phoneOnlyNotice').innerText(), /6 dígitos pelo WhatsApp/);
+    await page.locator('#closeStartModal').click();
+    assert.equal(await page.locator('#phoneScreen').getAttribute('data-current-view'),'bank-pix','A etapa do Pix foi perdida');
+    await page.locator('#startNowBtn').click();
+    await page.locator('#startModalGuestBtn').click();
     await page.waitForFunction(()=>document.querySelector('#learningView').classList.contains('is-active'));
     await page.waitForTimeout(300);
     const order=await page.evaluate(()=>{
