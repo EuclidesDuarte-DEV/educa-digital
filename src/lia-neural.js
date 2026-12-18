@@ -4,7 +4,8 @@
 import {LIA_NEURAL_SEEDS,LIA_NEURAL_SEED_LINKS} from './lia-neural-seeds.js';
 import {LIA_NEURAL_RESEARCH_2026,LIA_NEURAL_RESEARCH_LINKS} from './lia-neural-research-2026.js';
 import { listTrainingExamples, deleteTrainingExample, examplePolicy } from './lia-training-examples-v11197.js';
-import { trainingInsights } from './lia-neural-learning-v11196.js';
+import { trainingInsights, CATALOG } from './lia-neural-learning-v11196.js';
+import { VERIFIED_LIBRARY_IDS } from './lia-neural-library-v11200.js';
 const HEAD={'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'};
 const CAT=new Set(['conhecimento','cenario','memoria','aprendizado','decisao']);
 const STAT=new Set(['draft','published','archived']);
@@ -217,13 +218,31 @@ async function handle(request,db,url){
 }
 // Diagnóstico público sem dados privados ou credenciais. A equipe pode confirmar
 // se a recuperação de conhecimento revisado está pronta no ambiente publicado.
+// Contagem conservadora: só o catálogo editorial explícito e intacto.
+ // Nenhum rascunho, memória, aprendizado pessoal ou nota editada é contado.
+ // Não é uma auditoria de outras publicações manuais: esse escopo é explícito.
+export async function reviewedPreventionHealth(db){
+ const catalog=[...CATALOG.map(note=>({...note,category:'conhecimento'})),
+  ...LIA_NEURAL_RESEARCH_2026.filter(note=>VERIFIED_LIBRARY_IDS.includes(note.id))];
+ const unavailable={scope:'reviewed-editorial-catalog',catalog_size:catalog.length,reviewed_published_count:null,verified:false};
+ if(!db)return unavailable;
+ try{
+  const matches=await Promise.all(catalog.map(note=>sql(db,
+   "SELECT id FROM lia_kb_nodes WHERE id=? AND source=? AND content=? AND category=? AND status='published' AND visibility='public'",
+   note.id,note.source,note.content,note.category).first()));
+  const count=matches.filter((row,i)=>row?.id===catalog[i].id).length;
+  return {...unavailable,reviewed_published_count:count,verified:true};
+ }catch(_){return unavailable;}
+}
 export async function neuralReadiness(env){
-  const base={schema_ready:false,published_count:0,ai_enabled:typeof env?.AI?.run==='function',rag_active:false,platform:'web'};
+  const base={schema_ready:false,published_count:null,counts_valid:false,ai_enabled:typeof env?.AI?.run==='function',rag_active:false,platform:'web'};
   if(!env?.DB)return {...base,reason:'DB_MISSING'};
   try{
     if(!await schema(env.DB))return {...base,reason:'SCHEMA_REQUIRED'};
     const result=await sql(env.DB,"SELECT COUNT(*) AS total FROM lia_kb_nodes WHERE status='published' AND visibility='public' AND category<>'memoria'").first();
-    const published_count=Math.max(0,Number(result?.total||0));
+    const published_count=Number(result?.total);
+    if(result?.total==null||!Number.isSafeInteger(published_count)||published_count<0)return {...base,reason:'DB_UNAVAILABLE'};
+    const prevention=await reviewedPreventionHealth(env.DB);
     // Os números são agregados e não expõem conteúdo de notas privadas.
     let node_count=0,link_count=0,library_bootstrapped=false;
     try{
@@ -242,7 +261,7 @@ export async function neuralReadiness(env){
     try{character_guard_strict=Boolean(await sql(env.DB,"SELECT id FROM lia_kb_nodes WHERE id='security-closed-output-v11246' AND visibility='private'").first());}catch(_){}
     let character_context_note=false;
     try{character_context_note=Boolean(await sql(env.DB,"SELECT id FROM lia_kb_nodes WHERE id='security-context-integrity-v11247' AND visibility='private'").first());}catch(_){}
-    return {...base,schema_ready:true,published_count,node_count,link_count,library_bootstrapped,character_guard_note,character_guard_strict,character_context_note,
+    return {...base,schema_ready:true,counts_valid:true,published_count,prevention,node_count,link_count,library_bootstrapped,character_guard_note,character_guard_strict,character_context_note,
       rag_active:published_count>0&&base.ai_enabled,
       reason:!published_count?'REVIEW_REQUIRED':!base.ai_enabled?'AI_UNAVAILABLE':'READY'};
   }catch(_){return {...base,reason:'DB_UNAVAILABLE'};}

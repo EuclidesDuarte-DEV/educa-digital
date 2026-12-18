@@ -10,7 +10,7 @@ const SCENARIOS=Object.freeze({
 const LIMIT=new Map();
 const BOOT=new WeakMap();
 let nextPrune=0; // evita SQL de limpeza em cada turno de voz
-const CATALOG=Object.freeze([
+export const CATALOG=Object.freeze([
  {id:'verified-bc-pix',title:'Pix: confira o recebedor',keywords:'pix,seguranca,pagamento,beneficiario',
   content:'Antes de confirmar um Pix, confira nome do beneficiário e valor na instituição financeira. Um pedido urgente de dinheiro exige verificar a identidade por um canal conhecido.',
   source:'https://www.bcb.gov.br/estabilidadefinanceira/pix-seguranca'},
