@@ -9,12 +9,12 @@
     },
     "android": {
       "interface": "112.84",
-      "native": "112.31",
+      "native": "112.89",
       "mode": "webview-apk"
     },
     "ios": {
       "interface": "112.84",
-      "native": "112.31",
+      "native": "112.89",
       "mode": "swift-wkwebview"
     }
   },
